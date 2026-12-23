@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-23
+
+### Fixed
+
+- HP SoftPaqs no longer fail with "could not be unpacked (exit code 1168)". The HP extractor returns 1168 after an extract-only run, so the install now goes on when the package's files were extracted.
+- Drivers install in a safe order: chipset and platform drivers first, then graphics, then other devices, with network drivers and firmware last. Audio drivers that depend on the graphics driver no longer get skipped, and a new Wi-Fi or Ethernet driver no longer cuts the connection while other packages are still downloading.
+- Downloads wait up to 90 seconds for the network to come back after a network driver restarts the adapter, instead of failing straight away.
+
 ## [1.0.0] - 2026-12-23
 
 ### Added
@@ -22,5 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows installer, Windows portable zip, Linux `.deb` package and AppImage, with SHA-256 checksums.
 - CI on Windows and Linux, and an automated release workflow.
 
-[Unreleased]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/afzalwasfi/driver-ultimator/releases/tag/v1.0.0
