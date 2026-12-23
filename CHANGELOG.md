@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-23
+
+### Changed
+
+- The "up to date" screen is finished: the list panel fits its content instead of filling the window, a "Sources checked" section says in plain words what each source answered, and the administrator banner is hidden when there is nothing to install.
+- When a scan finishes, the connector strip's contacts seat left to right, and while installing, each contact changes colour as its driver finishes. Reduce motion turns this off.
+- The per-driver progress bar during installs now shows its track, so it reads as a progress bar instead of a stray line.
+- Opening settings with the mouse no longer shows a keyboard focus ring on the close button.
+- The README has an animated demo recorded from the app itself, and the repository has a social preview image.
+
 ## [1.0.2] - 2026-12-23
 
 ### Fixed
@@ -36,7 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows installer, Windows portable zip, Linux `.deb` package and AppImage, with SHA-256 checksums.
 - CI on Windows and Linux, and an automated release workflow.
 
-[Unreleased]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/afzalwasfi/driver-ultimator/releases/tag/v1.0.0
