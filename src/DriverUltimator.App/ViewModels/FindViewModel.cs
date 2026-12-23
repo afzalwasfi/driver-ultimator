@@ -27,7 +27,7 @@ public sealed partial class FindViewModel : ObservableObject
 {
     private const string SearchHeadline = "Find drivers for any PC or device";
     private const string SearchSupport =
-        "Search a PC model or model number, or a device name or hardware ID. Packages come from the maker's catalog or the Microsoft Update Catalog, are checked like an install, and are saved to a folder for you to run.";
+        "Search by PC model, model number, device name or hardware ID. Drivers come from the maker's catalog or the Microsoft Update Catalog, pass the same checks as an install, and are saved to a folder for you to run.";
 
     private static readonly CultureInfo Culture = CultureInfo.CurrentCulture;
 
@@ -262,10 +262,15 @@ public sealed partial class FindViewModel : ObservableObject
                 ? await _finder.FindModelsAsync(q, status, cts.Token)
                 : await _finder.SearchAsync(q, status, cts.Token);
 
-            // This PC's name didn't find its catalog entry: look it up by the key its maker uses.
+            // This PC's name didn't find its catalog entry: look it up by the key its maker uses. If the
+            // key finds nothing either, keep what the name found, so the page quotes what was searched.
             if (openThisPc && ThisPcModels(result.Models).Count == 0 && _thisPcQuery is { } key && !string.Equals(key, q, StringComparison.OrdinalIgnoreCase))
             {
-                result = await _finder.FindModelsAsync(key, status, cts.Token);
+                var byKey = await _finder.FindModelsAsync(key, status, cts.Token);
+                if (byKey.Models.Count > 0)
+                {
+                    result = byKey;
+                }
             }
 
             if (cts != _loadCts)
@@ -387,7 +392,9 @@ public sealed partial class FindViewModel : ObservableObject
             return;
         }
 
+        // Forget the load as well as cancelling it: a catalog that answers anyway must not fill this page.
         _loadCts?.Cancel();
+        _loadCts = null;
         IsWorking = false;
         StatusText = null;
         ShowSearchStage(Query);
@@ -414,8 +421,8 @@ public sealed partial class FindViewModel : ObservableObject
         Stage = FindStage.Model;
         Headline = model.Name;
         Support = model.IsThisPc
-            ? $"This PC. From the {catalog.DisplayName}, {ModelResultViewModel.KeyLabel(model.Match.CatalogId)} {model.Match.Key}. Packages are saved, not installed."
-            : $"From the {catalog.DisplayName}, {ModelResultViewModel.KeyLabel(model.Match.CatalogId)} {model.Match.Key}. Packages are saved, not installed: run them on a PC of this model.";
+            ? $"This PC. From the {catalog.DisplayName}, {ModelResultViewModel.KeyLabel(model.Match.CatalogId)} {model.Match.Key}. Drivers are saved, not installed."
+            : $"From the {catalog.DisplayName}, {ModelResultViewModel.KeyLabel(model.Match.CatalogId)} {model.Match.Key}. Drivers are saved, not installed: run them on a PC of this model.";
         _context = model.Name;
         UpdateFolder();
         SaveSummary = null;
@@ -435,7 +442,7 @@ public sealed partial class FindViewModel : ObservableObject
 
             if (options.Count == 0)
             {
-                ShowItems([new FindNote($"{model.Match.Vendor} has no Windows driver list for this model.")]);
+                ShowItems([new FindNote($"{model.Match.Vendor} has no Windows driver list for this model. Search for its devices by name or hardware ID instead.")]);
                 return;
             }
 
@@ -458,7 +465,7 @@ public sealed partial class FindViewModel : ObservableObject
             _log.Error($"Listing Windows versions for {model.Name} failed", ex);
             if (cts == _loadCts)
             {
-                ShowItems([new FindNote($"The {catalog.DisplayName} could not be read. {ex.Message}", IsWarning: true)]);
+                ShowItems([new FindNote($"The {catalog.DisplayName} could not be read. {ex.Message} Check your internet connection and try again.", IsWarning: true)]);
             }
 
             return;
@@ -478,7 +485,7 @@ public sealed partial class FindViewModel : ObservableObject
 
     partial void OnSelectedOsChanged(CatalogOs? value)
     {
-        if (!_choosingOs && value is not null && Stage == FindStage.Model)
+        if (!_choosingOs && !IsSaving && value is not null && Stage == FindStage.Model)
         {
             _ = LoadDriversAsync();
         }
@@ -513,9 +520,9 @@ public sealed partial class FindViewModel : ObservableObject
                 return;
             }
 
-            var drivers = offers.Where(o => !o.IsFirmware).OrderBy(o => o.Category, StringComparer.CurrentCultureIgnoreCase)
+            var drivers = offers.Where(o => !FirmwareNames.LooksLikeFirmware(o)).OrderBy(o => o.Category, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(o => o.Title, StringComparer.CurrentCultureIgnoreCase).Select(o => NewRow(o, selected: true)).ToList();
-            var firmware = offers.Where(o => o.IsFirmware).OrderBy(o => o.Title, StringComparer.CurrentCultureIgnoreCase)
+            var firmware = offers.Where(FirmwareNames.LooksLikeFirmware).OrderBy(o => o.Title, StringComparer.CurrentCultureIgnoreCase)
                 .Select(o => NewRow(o, selected: false)).ToList();
 
             var items = new List<object>();
@@ -529,7 +536,7 @@ public sealed partial class FindViewModel : ObservableObject
             {
                 items.Add(new GroupHeaderViewModel("Firmware and BIOS", firmware.Count, collapsible: false, expanded: true));
                 items.AddRange(firmware);
-                items.Add(new FindNote("Firmware and BIOS updates are never selected for you. Install them only on this exact model, plugged in."));
+                items.Add(new FindNote("Firmware and BIOS updates are never selected for you. Install them only on this exact model, with the PC plugged in."));
             }
 
             if (items.Count == 0)
@@ -583,7 +590,7 @@ public sealed partial class FindViewModel : ObservableObject
     [RelayCommand]
     private void SelectAllDrivers()
     {
-        foreach (var row in _drivers.Where(d => !d.Offer.IsFirmware))
+        foreach (var row in _drivers.Where(d => !FirmwareNames.LooksLikeFirmware(d.Offer)))
         {
             row.IsSelected = true;
         }
@@ -606,9 +613,10 @@ public sealed partial class FindViewModel : ObservableObject
     {
         if (IsSaving)
         {
-            _saveCts?.Cancel();
+            // Say so before cancelling: a download can end inside Cancel(), and its summary must win.
             SaveSummary = "Stopping";
             SaveSummaryIsWarning = false;
+            _saveCts?.Cancel();
             return;
         }
 
