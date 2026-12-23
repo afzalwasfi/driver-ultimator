@@ -24,6 +24,9 @@ internal sealed record HpCatalogDevice(string DeviceId, HardwareId? Parsed, stri
 {
     /// <summary>The driver's INF date, written "MM/dd/yyyy" in the catalog.</summary>
     public DateOnly? DriverDate { get; init; }
+
+    /// <summary>The "&amp;REV_" part of the ID ("0010"), or null.</summary>
+    public string? Revision { get; init; }
 }
 
 /// <summary>
@@ -81,6 +84,7 @@ internal sealed class HpReferenceCatalog
                     .ToList() ?? [])
             {
                 DriverDate = WindowsCatalogHelpers.ParseDate(((string?)d.Element.Element("DriverDate"))?.Trim(), "MM/dd/yyyy", "M/d/yyyy"),
+                Revision = RevisionOf(d.Id!),
             })
             .Where(d => d.SolutionIds.Count > 0)
             .ToList() ?? [];
@@ -189,25 +193,30 @@ internal sealed class HpReferenceCatalog
     /// <summary>
     /// One offer per (present device, matching SoftPaq). When some catalog lines match a device's SUBSYS
     /// exactly, only those are used; otherwise same-chip lines (the catalog often lists a sibling board's
-    /// SUBSYS) and then prefix matches for ACPI/HID IDs.
+    /// SUBSYS) and then prefix matches for ACPI/HID IDs. A line for another revision of the chip ranks below
+    /// every line that fits the device's revision: HP gives the REV_0001 and REV_0010 Intel 8265 Bluetooth
+    /// radios different drivers, and Realtek 8168 revisions different packages.
     /// </summary>
     public IReadOnlyList<DriverOffer> BuildOffers(IReadOnlyList<DeviceInfo> devices, string sourceId, string sourceName)
     {
         var offers = new List<DriverOffer>();
         foreach (var device in ParsedDevice.From(devices))
         {
+            var revisions = device.Ids.Select(id => RevisionOf(id.Raw)).OfType<string>().ToHashSet(StringComparer.Ordinal);
             var matches = Devices
-                .Select(c => (Catalog: c, Strength: HardwareIdMatcher.Match(c.DeviceId, c.Parsed, device)))
-                .Where(m => m.Strength != MatchStrength.None)
+                .Select(c => (Catalog: c, Rank: (
+                    RevisionFits: c.Revision is null || revisions.Count == 0 || revisions.Contains(c.Revision),
+                    Strength: HardwareIdMatcher.Match(c.DeviceId, c.Parsed, device))))
+                .Where(m => m.Rank.Strength != MatchStrength.None)
                 .ToList();
             if (matches.Count == 0)
             {
                 continue;
             }
 
-            var best = matches.Max(m => m.Strength);
+            var best = matches.Max(m => m.Rank);
             var perSolution = matches
-                .Where(m => m.Strength == best)
+                .Where(m => m.Rank == best)
                 .SelectMany(m => m.Catalog.SolutionIds.Select(s => (SolutionId: s, m.Catalog)))
                 .GroupBy(x => x.SolutionId, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -323,6 +332,28 @@ internal sealed class HpReferenceCatalog
     /// </summary>
     internal static bool IsFirmware(HpSolution s) =>
         WindowsCatalogHelpers.LooksLikeFirmware(s.Category) || s.Name.Contains("Firmware", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The revision in a hardware ID ("USB\VID_8087&amp;PID_0A2B&amp;REV_0010" gives "0010"), upper case. AMD audio
+    /// IDs carry "&amp;DEVREV_0000", which is not a chip revision.
+    /// </summary>
+    internal static string? RevisionOf(string id)
+    {
+        var i = id.IndexOf("&REV_", StringComparison.OrdinalIgnoreCase);
+        if (i < 0)
+        {
+            return null;
+        }
+
+        var start = i + 5;
+        var end = start;
+        while (end < id.Length && char.IsAsciiHexDigit(id[end]))
+        {
+            end++;
+        }
+
+        return end > start ? id[start..end].ToUpperInvariant() : null;
+    }
 
     /// <summary>HP writes URLs without a scheme ("ftp.hp.com/pub/softpaq/..."); they are served over HTTPS.</summary>
     private static string WithScheme(string url) =>

@@ -161,6 +161,31 @@ public class HpReferenceCatalogTests
     }
 
     [Fact]
+    public void A_line_for_the_devices_own_revision_wins_over_another_revisions_line()
+    {
+        // Real 8462 (Windows 10 22H2) lines: HP gives the REV_0001 Intel 8265 Bluetooth radio the 22.150 driver
+        // and the REV_0010 one the 23.60 driver.
+        var catalog = HpReferenceCatalog.Parse(XDocument.Parse(Fixture.Read("windows", "hp-ref-8462-bluetooth-rev-excerpt.xml")));
+        var rev1 = TestSystems.Device("rev1", @"USB\VID_8087&PID_0A2B&REV_0001", @"USB\VID_8087&PID_0A2B");
+        var rev10 = TestSystems.Device("rev10", @"USB\VID_8087&PID_0A2B&REV_0010", @"USB\VID_8087&PID_0A2B");
+        var unknown = TestSystems.Device("rev2", @"USB\VID_8087&PID_0A2B&REV_0002", @"USB\VID_8087&PID_0A2B");
+
+        var offers = catalog.BuildOffers([rev1, rev10, unknown], "hp", "HP");
+
+        Assert.Equal("22.150.0.6", offers.Single(o => o.DeviceInstanceId == "rev1").ComparableVersion);
+        Assert.Equal("23.60.0.1", offers.Single(o => o.DeviceInstanceId == "rev10").ComparableVersion);
+        Assert.Equal(2, offers.Count(o => o.DeviceInstanceId == "rev2"));
+    }
+
+    [Theory]
+    [InlineData(@"USB\VID_8087&PID_0A2B&REV_0010", "0010")]
+    [InlineData(@"PCI\VEN_10EC&DEV_8168&SUBSYS_8B5F103C&rev_1a", "1A")]
+    [InlineData(@"ACP\DEVTYPE_0002&DEVREV_0000&VEN_1022&DEV_15E2&SUBSYS_103C8A21", null)]
+    [InlineData(@"PCI\VEN_8086&DEV_8C3A", null)]
+    public void Revision_is_read_from_the_rev_part_only(string id, string? expected) =>
+        Assert.Equal(expected, HpReferenceCatalog.RevisionOf(id));
+
+    [Fact]
     public void A_replaced_softpaq_still_serves_hardware_its_replacement_does_not_list()
     {
         // 83B2: sp113523 replaces sp91849, but HP still points the older Synaptics touchpads at sp91849.

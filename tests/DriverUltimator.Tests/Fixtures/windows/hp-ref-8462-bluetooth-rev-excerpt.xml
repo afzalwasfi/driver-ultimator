@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ImagePal>
+  <SystemInfo>
+    <System>
+      <SystemID>8462</SystemID>
+    </System>
+  </SystemInfo>
+  <Devices>
+    <Device>
+      <DeviceId>USB\VID_8087&amp;PID_0A2B&amp;REV_0001</DeviceId>
+      <FriendlyName>Intel(R) Wireless Bluetooth (R)</FriendlyName>
+      <DriverVersion>22.150.0.6</DriverVersion>
+      <DriverDate>05/30/2022</DriverDate>
+      <Solutions>
+        <UpdateInfo IdRef="sp141152" />
+      </Solutions>
+    </Device>
+    <Device>
+      <DeviceId>USB\VID_8087&amp;PID_0A2B&amp;REV_0010</DeviceId>
+      <FriendlyName>Intel(R) Wireless Bluetooth(R)</FriendlyName>
+      <DriverVersion>23.60.0.1</DriverVersion>
+      <DriverDate>05/01/2024</DriverDate>
+      <Solutions>
+        <UpdateInfo IdRef="sp153711" />
+      </Solutions>
+    </Device>
+  </Devices>
+  <Solutions>
+    <UpdateInfo Supersedes="sp139492" ColId="COL114974" ItemId="ob-338468-1">
+      <Id>sp141152</Id>
+      <Name>Intel Bluetooth Driver</Name>
+      <Category>Driver - Network</Category>
+      <Version>22.150.0.6</Version>
+      <Vendor>Intel</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>InstallCmdWrapper.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp141001-141500/sp141152.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp141001-141500/sp141152.html</ReleaseNotesUrl>
+      <SHA256>A126D6879A13867D398FE64DDF71C7C73D324CEBE56626B6A7EC9D5611952AA5</SHA256>
+      <Size>26792888</Size>
+      <DateReleased>2022-07-20</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo ColId="COL125356" ItemId="ob-336769-1">
+      <Id>sp153711</Id>
+      <Name>Intel Bluetooth Driver</Name>
+      <Category>Driver - Network</Category>
+      <Version>23.60.0.1</Version>
+      <Vendor>Intel</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>HPUP.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp153501-154000/sp153711.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp153501-154000/sp153711.html</ReleaseNotesUrl>
+      <SHA256>B0835DBAC238D43AE6428617B58A03514301B785F1674B4A8CFEAD6B42F195B8</SHA256>
+      <Size>4503096</Size>
+      <DateReleased>2024-07-19</DateReleased>
+      <SupportedOS>W11, W11_21H2, W11_22H2, W11_23H2, W11_24H2, W11IOT_24H2, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2, WTIOT64_21H2</SupportedOS>
+    </UpdateInfo>
+  </Solutions>
+  <Solutions-Superseded />
+</ImagePal>
