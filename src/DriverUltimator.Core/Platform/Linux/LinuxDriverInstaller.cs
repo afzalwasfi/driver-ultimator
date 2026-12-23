@@ -53,6 +53,15 @@ public sealed class LinuxDriverInstaller : IDriverInstaller
         offer.Category == DriverPackageMatcher.KernelCategory
         || (offer.Install.Command.Count > 1 && DriverPackageMatcher.IsKernelPackage(offer.Install.Command[^1]));
 
+    /// <summary>
+    /// CPU microcode is loaded at boot, so a new version only applies after a restart. Fedora, Arch and
+    /// openSUSE leave no reboot-required file behind, so this is decided from the offer: a microcode
+    /// package, or a package-manager batch (Arch's full update) that says it may need a restart.
+    /// </summary>
+    internal static bool NeedsRestartForMicrocode(DriverOffer offer) =>
+        (offer.Install.Command.Count > 1 && DriverPackageMatcher.IsMicrocodePackage(offer.Install.Command[^1]))
+        || (offer.SourceId == PackageManagerSource.SourceId && offer.MayRequireReboot);
+
     private async Task<InstallResult> RunCommandAsync(DriverOffer offer, IProgress<InstallProgress>? progress, CancellationToken ct)
     {
         if (offer.Install.Command.Count == 0)
@@ -67,7 +76,21 @@ public sealed class LinuxDriverInstaller : IDriverInstaller
             return Fail(offer, null, "Installing needs administrator rights, but pkexec (polkit) is not installed. Install polkit, or run Driver Ultimator as root.");
         }
 
-        progress?.Report(new InstallProgress(offer, InstallStage.Installing, null, isRoot ? "Installing" : "Waiting for the administrator password"));
+        var waiting = isRoot ? "Installing" : "Waiting for the administrator password";
+        if (offer.IsFirmware)
+        {
+            // fwupdmgr -y answers its own "have your recovery key" question, so say it here. Never blocks the update.
+            var encryption = await DiskEncryption.DetectAsync(_runner, _fs, _tools, ct).ConfigureAwait(false);
+            if (encryption.Encrypted)
+            {
+                _log.Warn(encryption.TpmUnlock
+                    ? "Disk encryption is on and unlocks with the TPM; after a firmware update it may ask for the recovery key."
+                    : "Disk encryption is on; have the passphrase or recovery key ready before the firmware update.");
+                waiting = DiskEncryption.Warning + " " + waiting;
+            }
+        }
+
+        progress?.Report(new InstallProgress(offer, InstallStage.Installing, null, waiting));
         _log.Info($"Running: {command}");
 
         ProcessResult result;
@@ -87,12 +110,21 @@ public sealed class LinuxDriverInstaller : IDriverInstaller
         LogOutput(result);
         var code = result.ExitCode;
 
-        if (!isRoot && code == PrivilegedCommand.PkexecDismissed)
+        // 126 and 127 are pkexec's only when pkexec says so; otherwise they are the install command's own.
+        var pkexecRefused = !isRoot && code is PrivilegedCommand.PkexecDismissed or PrivilegedCommand.PkexecNotAuthorized
+            && result.StandardError.Contains(PrivilegedCommand.PkexecRefusalPrefix, StringComparison.Ordinal);
+        if (pkexecRefused && result.StandardError.Contains(PrivilegedCommand.PkexecNoAgent, StringComparison.Ordinal))
+        {
+            return Fail(offer, code, "No password prompt could be shown because no polkit authentication agent is running in this session, so nothing was installed. "
+                + "Start one (desktops such as GNOME and KDE run one; on other desktops install and start polkit-gnome, lxpolkit or similar), or run Driver Ultimator as root.");
+        }
+
+        if (pkexecRefused && code == PrivilegedCommand.PkexecDismissed)
         {
             return Fail(offer, code, "The administrator password prompt was closed, so nothing was installed.");
         }
 
-        if (!isRoot && code == PrivilegedCommand.PkexecNotAuthorized)
+        if (pkexecRefused)
         {
             return Fail(offer, code, "Administrator permission was not granted (the password was wrong or your account may not install system software), so nothing was installed.");
         }
@@ -104,7 +136,7 @@ public sealed class LinuxDriverInstaller : IDriverInstaller
             return Fail(offer, code, $"{tool} failed with exit code {code.ToString(CultureInfo.InvariantCulture)}. {LastLines(result)}".TrimEnd());
         }
 
-        var reboot = rebootByCode || offer.IsFirmware || IsKernelOffer(offer) || RebootPending();
+        var reboot = rebootByCode || offer.IsFirmware || IsKernelOffer(offer) || NeedsRestartForMicrocode(offer) || RebootPending();
         return new InstallResult(
             offer,
             reboot ? InstallStage.SucceededRebootRequired : InstallStage.Succeeded,

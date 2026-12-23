@@ -22,7 +22,8 @@ internal static partial class UpgradableListParsers
 
     /// <summary>
     /// <c>dnf -q check-update</c>: "kernel.x86_64   6.11.5-300.fc41   updates". Long names wrap onto
-    /// their own line. Parsing stops at the "Obsoleting Packages" section.
+    /// their own line (dnf 4). dnf5 prints an "Upgrades" heading above the list in newer releases.
+    /// Parsing stops at the "Obsoleting Packages" (dnf 4) or "Obsoleting packages" (dnf5) section.
     /// </summary>
     public static IReadOnlyList<UpgradablePackage> ParseDnf(string? output)
     {
@@ -44,7 +45,8 @@ internal static partial class UpgradableListParsers
 
             if (tokens.Length == 1)
             {
-                pending = tokens[0];
+                // Only a "name.arch" can wrap; a lone word such as dnf5's "Upgrades" heading is not a package.
+                pending = tokens[0].LastIndexOf('.') > 0 ? tokens[0] : null;
                 continue;
             }
 
@@ -101,7 +103,11 @@ internal static partial class UpgradableListParsers
         return result;
     }
 
-    /// <summary><c>checkupdates</c> or <c>pacman -Qu</c>: "linux 6.12.1.arch1-1 -&gt; 6.12.4.arch1-1".</summary>
+    /// <summary>
+    /// <c>checkupdates</c> or <c>pacman -Qu</c>: "linux 6.12.1.arch1-1 -&gt; 6.12.4.arch1-1". pacman -Qu also
+    /// lists IgnorePkg packages as "... [ignored]", which pacman -Syu will not touch; checkupdates drops
+    /// every bracketed line, and so does this parser.
+    /// </summary>
     public static IReadOnlyList<UpgradablePackage> ParsePacman(string? output) =>
         Lines(output)
             .Select(l => PacmanRegex().Match(l))
@@ -133,7 +139,7 @@ internal static partial class UpgradableListParsers
     [GeneratedRegex(@"^([^\s/]+)/\S+\s+(\S+)\s+\S+(?:\s+\[upgradable from:\s*([^\]]+)\])?")]
     private static partial Regex AptRegex();
 
-    [GeneratedRegex(@"^(\S+)\s+(\S+)\s+->\s+(\S+)")]
+    [GeneratedRegex(@"^(\S+)\s+(\S+)\s+->\s+([^\s\[\]]+)\s*$")]
     private static partial Regex PacmanRegex();
 
     [GeneratedRegex(@"^\s*Candidate:\s*(\S+)")]

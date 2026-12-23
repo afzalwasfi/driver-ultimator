@@ -10,3 +10,4 @@ Terminal=false
 Categories=System;Settings;HardwareSettings;
 Keywords=driver;drivers;update;updater;firmware;hardware;fwupd;nvidia;missing;outdated;
 StartupNotify=true
+StartupWMClass=DriverUltimator

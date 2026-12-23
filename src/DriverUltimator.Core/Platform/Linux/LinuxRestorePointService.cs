@@ -4,7 +4,11 @@ using DriverUltimator.Core.Abstractions;
 
 namespace DriverUltimator.Core.Platform.Linux;
 
-/// <summary>Takes a Timeshift snapshot before installing, when Timeshift is installed.</summary>
+/// <summary>
+/// Linux has no system restore point. The nearest thing is a Timeshift snapshot, taken before
+/// installing when Timeshift is installed; without Timeshift the option is not offered at all.
+/// Timeshift must already be set up (snapshot device chosen), or the snapshot fails and is logged.
+/// </summary>
 public sealed class LinuxRestorePointService : IRestorePointService
 {
     private static readonly TimeSpan SnapshotTimeout = TimeSpan.FromMinutes(30);
@@ -40,7 +44,9 @@ public sealed class LinuxRestorePointService : IRestorePointService
             return false;
         }
 
-        var command = PrivilegedCommand.Build(["timeshift", "--create", "--comments", description, "--tags", "O"], _isRoot(), _tools);
+        // --scripted: when Timeshift has no snapshot device set up, it otherwise asks for one on stdin and
+        // waits; scripted, it fails at once and says why.
+        var command = PrivilegedCommand.Build(["timeshift", "--create", "--comments", description, "--tags", "O", "--scripted"], _isRoot(), _tools);
         if (command is null)
         {
             _log.Warn("A Timeshift snapshot needs administrator rights, but pkexec is not installed. No snapshot was taken.");
@@ -55,7 +61,9 @@ public sealed class LinuxRestorePointService : IRestorePointService
                 return true;
             }
 
-            _log.Warn($"Timeshift did not create a snapshot (exit code {result.ExitCode.ToString(CultureInfo.InvariantCulture)}). {result.StandardError.Trim()}".TrimEnd());
+            // Timeshift writes its reasons ("Select backup device", ...) to stdout as well as stderr.
+            var why = string.IsNullOrWhiteSpace(result.StandardError) ? result.StandardOutput : result.StandardError;
+            _log.Warn($"Timeshift did not create a snapshot (exit code {result.ExitCode.ToString(CultureInfo.InvariantCulture)}). {why.Trim()}".TrimEnd());
             return false;
         }
         catch (Exception ex) when (ex is Win32Exception or FileNotFoundException or TimeoutException)

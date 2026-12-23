@@ -23,6 +23,9 @@ pkg_name="driver-ultimator"
 desktop_file="$script_dir/driver-ultimator.desktop"
 icon_256="$root/assets/icon-256.png"
 icon_512="$root/assets/icon-512.png"
+icon_svg="$root/assets/icon.svg"
+# hicolor sizes installed from assets/icon-<n>.png; a missing size is skipped with a warning.
+icon_sizes="16 24 32 48 64 128 256 512"
 appimagetool_url="https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
 homepage="https://github.com/afzalwasfi/driver-ultimator"
 maintainer="afzalwasfi <110922714+afzalwasfi@users.noreply.github.com>"
@@ -38,6 +41,25 @@ step() {
 
 require() {
     command -v "$1" >/dev/null 2>&1 || die "'$1' is required but was not found. $2"
+}
+
+# install_icons <prefix>: the app icon at every size in $icon_sizes, plus the SVG, into
+# <prefix>/share/icons/hicolor, so menus and docks never have to scale a bitmap.
+install_icons() {
+    local hicolor="$1/share/icons/hicolor" n png
+    for n in $icon_sizes; do
+        png="$root/assets/icon-$n.png"
+        if [ -f "$png" ]; then
+            install -D -m 0644 "$png" "$hicolor/${n}x${n}/apps/$pkg_name.png"
+        else
+            printf 'WARNING: %s is missing; no %sx%s icon is installed.\n' "$png" "$n" "$n" >&2
+        fi
+    done
+    if [ -f "$icon_svg" ]; then
+        install -D -m 0644 "$icon_svg" "$hicolor/scalable/apps/$pkg_name.svg"
+    else
+        printf 'WARNING: %s is missing; no scalable icon is installed.\n' "$icon_svg" >&2
+    fi
 }
 
 # --- Inputs -----------------------------------------------------------------
@@ -56,6 +78,14 @@ deb_version="$(printf '%s' "$version" | sed 's/-/~/g')"
 
 [ -f "$app_project" ] || die "App project not found at $app_project."
 [ -f "$desktop_file" ] || die "Desktop file not found at $desktop_file."
+# Check the entry against the Desktop Entry Specification when the validator is installed
+# (desktop-file-utils). Only a warning: older validators may not know Version=1.5 yet.
+if command -v desktop-file-validate >/dev/null 2>&1; then
+    desktop-file-validate "$desktop_file" \
+        || printf 'WARNING: desktop-file-validate reported problems in %s (see above).\n' "$desktop_file" >&2
+fi
+[ -f "$root/LICENSE" ] || die "LICENSE not found at $root/LICENSE."
+[ -f "$root/THIRD-PARTY-NOTICES.txt" ] || die "THIRD-PARTY-NOTICES.txt not found at $root/THIRD-PARTY-NOTICES.txt."
 [ -f "$icon_256" ] || die "Icon not found at $icon_256."
 [ -f "$icon_512" ] || die "Icon not found at $icon_512."
 
@@ -109,6 +139,8 @@ rm -rf "$publish_dir"
 
 [ -f "$publish_dir/$exe_name" ] || die "Publish did not produce $publish_dir/$exe_name. Check the App project's AssemblyName."
 chmod 0755 "$publish_dir/$exe_name"
+# Both packages copy the publish folder, so the licences ship in the .deb and the AppImage.
+install -m 0644 "$root/LICENSE" "$root/THIRD-PARTY-NOTICES.txt" "$publish_dir/"
 
 mkdir -p "$dist_dir"
 rm -f "$dist_dir/$deb_file" "$dist_dir/$appimage_file" "$dist_dir/$sums_file"
@@ -121,17 +153,14 @@ install -d -m 0755 \
     "$pkg/DEBIAN" \
     "$pkg/opt/$pkg_name" \
     "$pkg/usr/bin" \
-    "$pkg/usr/share/applications" \
-    "$pkg/usr/share/icons/hicolor/256x256/apps" \
-    "$pkg/usr/share/icons/hicolor/512x512/apps"
+    "$pkg/usr/share/applications"
 
 cp -R "$publish_dir/." "$pkg/opt/$pkg_name/"
 chmod -R u=rwX,go=rX "$pkg/opt/$pkg_name"
 chmod 0755 "$pkg/opt/$pkg_name/$exe_name"
 ln -s "/opt/$pkg_name/$exe_name" "$pkg/usr/bin/$pkg_name"
 install -m 0644 "$desktop_file" "$pkg/usr/share/applications/$pkg_name.desktop"
-install -m 0644 "$icon_256" "$pkg/usr/share/icons/hicolor/256x256/apps/$pkg_name.png"
-install -m 0644 "$icon_512" "$pkg/usr/share/icons/hicolor/512x512/apps/$pkg_name.png"
+install_icons "$pkg/usr"
 
 installed_size="$(du -sk "$pkg/opt" "$pkg/usr" | awk '{ total += $1 } END { print total }')"
 
@@ -150,6 +179,7 @@ Maintainer: $maintainer
 Installed-Size: $installed_size
 Depends: libc6, libgcc-s1, libstdc++6, zlib1g, libgssapi-krb5-2, libssl3t64 | libssl3, libicu78 | libicu76 | libicu74 | libicu72 | libicu70, ca-certificates, tzdata, libx11-6, libice6, libsm6, libfontconfig1, libxrandr2, libxext6, libxi6, libxcursor1, libxfixes3, libgl1, pciutils, usbutils, pkexec | policykit-1
 Recommends: fwupd, ubuntu-drivers-common
+Suggests: timeshift
 Section: utils
 Priority: optional
 Homepage: $homepage
@@ -173,9 +203,7 @@ step "Building $appimage_file"
 appdir="$work_dir/AppDir"
 install -d -m 0755 \
     "$appdir/usr/lib/$pkg_name" \
-    "$appdir/usr/share/applications" \
-    "$appdir/usr/share/icons/hicolor/256x256/apps" \
-    "$appdir/usr/share/icons/hicolor/512x512/apps"
+    "$appdir/usr/share/applications"
 
 cp -R "$publish_dir/." "$appdir/usr/lib/$pkg_name/"
 chmod 0755 "$appdir/usr/lib/$pkg_name/$exe_name"
@@ -190,8 +218,7 @@ chmod 0755 "$appdir/AppRun"
 install -m 0644 "$desktop_file" "$appdir/$pkg_name.desktop"
 install -m 0644 "$desktop_file" "$appdir/usr/share/applications/$pkg_name.desktop"
 install -m 0644 "$icon_256" "$appdir/$pkg_name.png"
-install -m 0644 "$icon_256" "$appdir/usr/share/icons/hicolor/256x256/apps/$pkg_name.png"
-install -m 0644 "$icon_512" "$appdir/usr/share/icons/hicolor/512x512/apps/$pkg_name.png"
+install_icons "$appdir/usr"
 ln -s "$pkg_name.png" "$appdir/.DirIcon"
 
 appimagetool="${APPIMAGETOOL:-}"

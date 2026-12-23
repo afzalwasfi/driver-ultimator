@@ -39,7 +39,7 @@ internal static partial class FwupdParser
             throw new InvalidDataException("fwupd returned no JSON. " + FirstLine(output));
         }
 
-        using var doc = JsonDocument.Parse(json);
+        using var doc = ParseJson(json);
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
         {
@@ -135,6 +135,19 @@ internal static partial class FwupdParser
 
         var m = JsonStartRegex().Match(output);
         return m.Success ? output[m.Index..] : null;
+    }
+
+    /// <summary>Cut-off output (fwupdmgr killed or crashed) reads as bad data, not as a raw JSON parser error.</summary>
+    private static JsonDocument ParseJson(string json)
+    {
+        try
+        {
+            return JsonDocument.Parse(json);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("fwupd returned JSON that could not be read: " + ex.Message, ex);
+        }
     }
 
     private static DateOnly? Created(JsonElement release)

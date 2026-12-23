@@ -83,6 +83,24 @@ public class FwupdSourceTests
     }
 
     [Fact]
+    public async Task Cut_off_json_is_reported_as_a_fwupd_failure()
+    {
+        var json = Fixture.Read("linux", "fwupd-get-updates.json");
+        var runner = new FakeProcessRunner().On(Command, json[..(json.Length / 2)], exitCode: 1, stderr: "Terminated");
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Source(runner).FindOffersAsync(LinuxTestSystems.Ubuntu, [], null, TestContext.Current.CancellationToken));
+        Assert.Equal("fwupdmgr failed with exit code 1: Terminated", ex.Message);
+    }
+
+    [Fact]
+    public void Cut_off_json_with_exit_code_0_is_bad_data_not_a_parser_crash()
+    {
+        var ex = Assert.Throws<InvalidDataException>(() => FwupdParser.Parse("{\n  \"Devices\" : [\n    {\n      \"Name\" : \"UEFI dbx\","));
+
+        Assert.StartsWith("fwupd returned JSON that could not be read", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Applies_only_on_linux_with_fwupdmgr()
     {
         Assert.True(Source(new FakeProcessRunner()).IsSupported(LinuxTestSystems.Ubuntu));
