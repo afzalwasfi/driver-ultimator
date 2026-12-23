@@ -1,0 +1,120 @@
+name: A driver was offered wrongly or missed
+description: The app offered a driver that doesn't fit the device, offered an older version, or didn't find one the vendor publishes.
+title: "[Driver]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. Matching drivers to devices depends on the exact hardware, so the details below matter.
+
+        **Don't paste serial numbers or service tags.** Hardware IDs are fine; they identify the device model, not your PC.
+
+  - type: dropdown
+    id: problem
+    attributes:
+      label: What went wrong?
+      options:
+        - A driver was offered that doesn't fit the device
+        - The offered version is older than or the same as the installed one
+        - A driver the vendor publishes for this device was not found
+        - Firmware or BIOS was offered that doesn't apply to this PC
+        - Something else
+    validations:
+      required: true
+
+  - type: input
+    id: device-name
+    attributes:
+      label: Device name
+      description: As shown in the app or in Device Manager.
+      placeholder: "Intel(R) Wi-Fi 6E AX211 160MHz"
+    validations:
+      required: true
+
+  - type: textarea
+    id: hardware-id
+    attributes:
+      label: Hardware ID
+      description: |
+        Windows: Device Manager > the device > Properties > Details > Hardware Ids. Paste the full list.
+        Linux: the `[vendor:device]` ID from `lspci -nn` or the `ID vendor:device` from `lsusb`.
+      placeholder: |
+        PCI\VEN_8086&DEV_51F0&SUBSYS_00948086&REV_01
+        PCI\VEN_8086&DEV_51F0&SUBSYS_00948086
+        PCI\VEN_8086&DEV_51F0
+      render: text
+    validations:
+      required: true
+
+  - type: input
+    id: installed-version
+    attributes:
+      label: Installed version
+      description: The driver version installed now. Leave blank if the device has no driver.
+      placeholder: "22.200.0.6"
+
+  - type: input
+    id: offered-version
+    attributes:
+      label: Offered version
+      description: The version the app offered. Leave blank if nothing was offered.
+      placeholder: "23.40.0.4"
+
+  - type: dropdown
+    id: source
+    attributes:
+      label: Source
+      description: Where the offered driver came from, as shown in the app.
+      options:
+        - HP official catalog
+        - Dell official catalog
+        - Lenovo official catalog
+        - NVIDIA
+        - Microsoft Update Catalog
+        - Device firmware (LVFS)
+        - Ubuntu additional drivers
+        - System driver packages
+        - Nothing was offered
+    validations:
+      required: true
+
+  - type: input
+    id: expected
+    attributes:
+      label: The right driver (if you know it)
+      description: A link to the driver on the manufacturer's official site, and its version.
+      placeholder: "https://..."
+
+  - type: input
+    id: computer
+    attributes:
+      label: PC maker and model
+      placeholder: "Lenovo ThinkPad T14 Gen 3"
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and build
+      description: Windows edition, version and OS build from `winver`, or Linux distribution, version and kernel.
+      placeholder: "Windows 11 24H2, build 26100.2605"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Driver Ultimator version
+      description: Shown under **Settings** > **About**.
+      placeholder: "1.1.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else
+      description: |
+        What you expected, and anything you noticed. A log helps: it's in `%LOCALAPPDATA%\DriverUltimator\logs` on Windows and `~/.local/share/DriverUltimator/logs` on Linux. Remove serial numbers before attaching it.
