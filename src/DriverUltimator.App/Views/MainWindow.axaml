@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="using:DriverUltimator.App.Controls"
-        xmlns:i="using:DriverUltimator.App.Icon"
+        xmlns:i="using:DriverUltimator.App.Branding"
         xmlns:vm="using:DriverUltimator.App.ViewModels"
         x:Class="DriverUltimator.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"

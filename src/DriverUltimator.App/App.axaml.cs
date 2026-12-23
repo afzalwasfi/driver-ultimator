@@ -4,7 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
-using DriverUltimator.App.Icon;
+using DriverUltimator.App.Branding;
 using DriverUltimator.App.Services;
 using DriverUltimator.App.Settings;
 using DriverUltimator.App.ViewModels;
@@ -54,7 +54,7 @@ public partial class App : Application
         {
             services = PlatformFactory.Create(log, demo: options.Demo);
         }
-        catch (Exception ex) when (ex is PlatformNotSupportedException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
             log.Error("Platform services could not start", ex);
             startupError = ex;

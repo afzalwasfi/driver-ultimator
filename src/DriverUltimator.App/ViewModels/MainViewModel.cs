@@ -374,6 +374,9 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Stops a scan, or stops installing after the current driver.</summary>
+    public void RequestStop() => Cancel();
+
     private void Cancel()
     {
         if (_cts is { IsCancellationRequested: false } cts)
@@ -762,8 +765,7 @@ public sealed partial class MainViewModel : ObservableObject
         AddRange(rows);
         UpdateInstallHero();
 
-        var offers = rows.Select(r => r.Offer!).ToList();
-        var restorePoint = _settings.CreateRestorePoint && _services.RestorePoints.IsSupported;
+        var restorePointPending = _settings.CreateRestorePoint && _services.RestorePoints.IsSupported;
         var progress = new Progress<InstallProgress>(OnInstallProgress);
         var status = new Progress<string>(s =>
         {
@@ -774,12 +776,21 @@ public sealed partial class MainViewModel : ObservableObject
         var stopped = false;
         try
         {
-            await Task.Run(() => coordinator.InstallAsync(offers, restorePoint, progress, status, cts.Token), cts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            stopped = true;
-            _log.Info("Install stopped by the user");
+            // One driver per call, so "Stop after this driver" never interrupts an installer.
+            // The token is checked only between drivers; the running one always finishes.
+            foreach (var offer in rows.Select(r => r.Offer!))
+            {
+                if (cts.IsCancellationRequested)
+                {
+                    stopped = true;
+                    _log.Info("Install stopped by the user after the current driver");
+                    break;
+                }
+
+                var withRestorePoint = restorePointPending && offer.Install.Method != InstallMethod.OpenUrl;
+                restorePointPending &= !withRestorePoint;
+                await Task.Run(() => coordinator.InstallAsync([offer], withRestorePoint, progress, status, CancellationToken.None));
+            }
         }
         catch (Exception ex)
         {
@@ -882,7 +893,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (restart > 0)
         {
             PrimaryText = "Restart now";
-            SecondaryText = null;
+            SecondaryText = "Scan again";
         }
         else
         {
@@ -893,7 +904,7 @@ public sealed partial class MainViewModel : ObservableObject
         PrimaryIsAccent = true;
         IsPrimaryEnabled = true;
 
-        StripContacts = [.. _installRows.Select(r => r.Succeeded ? StatusTone.UpToDate : StatusTone.Missing)];
+        StripContacts = [.. _installRows.Select(r => r.Succeeded ? StatusTone.UpToDate : r.Stage == InstallStage.Skipped ? StatusTone.Neutral : StatusTone.Missing)];
         Legend.Clear();
         Legend.Add(new LegendItem(StatusTone.Installed, $"{succeeded.Count} installed"));
         if (restart > 0)
@@ -901,9 +912,15 @@ public sealed partial class MainViewModel : ObservableObject
             Legend.Add(new LegendItem(StatusTone.Restart, $"{restart} need a restart"));
         }
 
-        if (failed.Count > 0)
+        var notStarted = failed.Count(r => r.Stage == InstallStage.Skipped);
+        if (failed.Count - notStarted > 0)
         {
-            Legend.Add(new LegendItem(StatusTone.Failed, $"{failed.Count} not installed"));
+            Legend.Add(new LegendItem(StatusTone.Failed, $"{failed.Count - notStarted} not installed"));
+        }
+
+        if (notStarted > 0)
+        {
+            Legend.Add(new LegendItem(StatusTone.NoDriver, $"{notStarted} not started"));
         }
 
         StripSummary = string.Join(", ", Legend.Select(l => l.Text));

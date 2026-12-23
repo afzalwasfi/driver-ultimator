@@ -73,7 +73,7 @@ public sealed partial class DriverRowViewModel : ObservableObject
         if (Offer is not null)
         {
             PrimaryVersion = Offer.Version;
-            SecondaryVersion = report.Device.UsesGenericDriver ? "Generic driver installed"
+            SecondaryVersion = report.Device.UsesGenericDriver ? $"Generic driver {installed}"
                 : installed is null ? "Not installed"
                 : $"Installed {installed}";
         }

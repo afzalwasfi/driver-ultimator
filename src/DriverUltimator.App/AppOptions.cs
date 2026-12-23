@@ -13,6 +13,8 @@ public enum ScreenshotState
     NotElevated,
     Settings,
     Expanded,
+    Stopped,
+    Full,
 }
 
 /// <summary>Command-line flags. Unknown arguments are ignored so an elevated relaunch can pass its own.</summary>
@@ -78,6 +80,8 @@ public sealed record AppOptions
                             "not-elevated" => ScreenshotState.NotElevated,
                             "settings" => ScreenshotState.Settings,
                             "expanded" => ScreenshotState.Expanded,
+                            "stopped" => ScreenshotState.Stopped,
+                            "full" => ScreenshotState.Full,
                             _ => ScreenshotState.Results,
                         },
                     };

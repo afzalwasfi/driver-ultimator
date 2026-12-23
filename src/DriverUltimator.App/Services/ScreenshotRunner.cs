@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DriverUltimator.App.ViewModels;
 using DriverUltimator.Core.Models;
 
@@ -30,6 +31,15 @@ internal static class ScreenshotRunner
 
             // Let layout settle and any 160 ms reveal finish.
             await Task.Delay(600);
+            if (options.ScreenshotState == ScreenshotState.Full)
+            {
+                foreach (var scroller in window.GetVisualDescendants().OfType<ScrollViewer>())
+                {
+                    scroller.ScrollToEnd();
+                }
+
+                await Task.Delay(300);
+            }
             Capture(window, options.ScreenshotPath!);
             desktop.Shutdown(0);
         }
@@ -83,6 +93,30 @@ internal static class ScreenshotRunner
                 };
                 _ = vm.InstallAsync();
                 await reached.Task;
+                break;
+            case ScreenshotState.Full:
+                // Everything below the fold: firmware shown, Up to date expanded, the source footer.
+                await vm.ScanAsync();
+                vm.IncludeFirmware = true;
+                foreach (var header in vm.Items.OfType<GroupHeaderViewModel>().Where(h => h.IsCollapsible).ToList())
+                {
+                    header.IsExpanded = true;
+                }
+
+                break;
+            case ScreenshotState.Stopped:
+                await vm.ScanAsync();
+                var asked = false;
+                vm.InstallProgressed += () =>
+                {
+                    // Ask to stop while the first driver is running: it must finish, the rest must not start.
+                    if (!asked && vm.RowsAtOrPast(InstallStage.Downloading) >= 1)
+                    {
+                        asked = true;
+                        vm.RequestStop();
+                    }
+                };
+                await vm.InstallAsync();
                 break;
             case ScreenshotState.Done:
                 await vm.ScanAsync();
