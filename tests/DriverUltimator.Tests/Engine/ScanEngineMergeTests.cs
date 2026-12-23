@@ -1,5 +1,6 @@
 using DriverUltimator.Core.Engine;
 using DriverUltimator.Core.Models;
+using DriverUltimator.Core.Platform.Windows;
 
 namespace DriverUltimator.Tests.Engine;
 
@@ -114,6 +115,82 @@ public class ScanEngineMergeTests
         var result = ScanEngine.Merge(Sys, [device], [Offer("hp", "2.0", "dev")], []);
 
         Assert.Equal(DriverStatus.UpdateAvailable, Assert.Single(result.Devices).Status);
+    }
+
+    // Windows reports this NVIDIA driver as 32.0.15.8157; NVIDIA calls it 581.57.
+    private static readonly DeviceInfo NvidiaGpu = new()
+    {
+        InstanceId = "nv",
+        Name = "NVIDIA GeForce RTX 4060",
+        DeviceClass = "Display",
+        VendorId = "10DE",
+        DriverVersion = "32.0.15.8157",
+    };
+
+    [Fact]
+    public void Nvidia_offers_in_either_numbering_are_ranked_by_the_same_scale()
+    {
+        // 32.0.15.8195 is NVIDIA's 581.95, newer than the 581.80 the NVIDIA source offers.
+        var result = ScanEngine.Merge(Sys, [NvidiaGpu], [Offer("nvidia", "581.80", "nv", newer: true), Offer("mucatalog", "32.0.15.8195", "nv")], []);
+
+        var report = Assert.Single(result.Devices);
+        Assert.Equal("mucatalog", report.BestOffer!.SourceId);
+        Assert.Equal("nvidia", Assert.Single(report.OtherOffers).SourceId);
+    }
+
+    [Theory]
+    [InlineData("581.57", DriverStatus.UpToDate)]
+    [InlineData("576.02", DriverStatus.UpToDate)]
+    [InlineData("590.10", DriverStatus.UpdateAvailable)]
+    [InlineData("32.0.15.8157", DriverStatus.UpToDate)]
+    [InlineData("32.0.15.9010", DriverStatus.UpdateAvailable)]
+    public void Nvidia_version_offered_without_a_source_decision_is_compared_in_one_scheme(string offered, DriverStatus expected)
+    {
+        var result = ScanEngine.Merge(Sys, [NvidiaGpu], [Offer("hp", offered, "nv")], []);
+
+        Assert.Equal(expected, Assert.Single(result.Devices).Status);
+    }
+
+    [Fact]
+    public void Other_vendors_four_part_versions_are_not_converted()
+    {
+        // Read the NVIDIA way, 33.0.15.1000 would be "510.00" and older than "581.57".
+        var amd = NvidiaGpu with { VendorId = "1002" };
+
+        var result = ScanEngine.Merge(Sys, [amd], [Offer("hp", "33.0.15.1000", "nv")], []);
+
+        Assert.Equal(DriverStatus.UpdateAvailable, Assert.Single(result.Devices).Status);
+    }
+
+    [Theory]
+    [InlineData(22)] // disabled in Device Manager
+    [InlineData(14)] // restart pending, e.g. right after a driver install
+    [InlineData(29)] // disabled by the firmware
+    [InlineData(47)] // prepared for safe removal
+    public void Device_with_a_driver_and_a_non_driver_problem_is_not_missing_a_driver(int problemCode)
+    {
+        var entity = new PnpEntityRow(@"PCI\VEN_8086&DEV_24FD\1", "Intel(R) Dual Band Wireless-AC 8265", "Net", "Intel", [@"PCI\VEN_8086&DEV_24FD"], [], problemCode, true);
+        var driver = new SignedDriverRow(@"PCI\VEN_8086&DEV_24FD\1", "22.200.0.6", "20230117000000.******+***", "Intel", "oem46.inf");
+        var wifi = DeviceMapper.ToDevice(entity, driver);
+
+        // The same driver that is already installed: re-offering it would loop after every install.
+        var result = ScanEngine.Merge(Sys, [wifi], [Offer("hp", "22.200.0.6", wifi.InstanceId)], []);
+
+        var report = Assert.Single(result.Devices);
+        Assert.Equal(DriverStatus.UpToDate, report.Status);
+        Assert.Equal(problemCode, report.Device.ProblemCode);
+        Assert.Equal(0, result.MissingCount);
+    }
+
+    [Fact]
+    public void Device_whose_driver_cannot_start_still_counts_as_missing()
+    {
+        var entity = new PnpEntityRow(@"PCI\VEN_8086&DEV_24FD\1", "Wi-Fi", "Net", "Intel", [@"PCI\VEN_8086&DEV_24FD"], [], 10, true);
+        var driver = new SignedDriverRow(@"PCI\VEN_8086&DEV_24FD\1", "22.200.0.6", null, "Intel", "oem46.inf");
+
+        var result = ScanEngine.Merge(Sys, [DeviceMapper.ToDevice(entity, driver)], [Offer("hp", "22.200.0.6", @"PCI\VEN_8086&DEV_24FD\1")], []);
+
+        Assert.Equal(DriverStatus.MissingWithFix, Assert.Single(result.Devices).Status);
     }
 
     [Fact]

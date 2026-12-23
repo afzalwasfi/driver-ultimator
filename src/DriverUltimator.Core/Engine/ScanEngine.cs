@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using DriverUltimator.Core.Abstractions;
 using DriverUltimator.Core.Models;
+using DriverUltimator.Core.Sources.Windows;
 using DriverUltimator.Core.Versioning;
 
 namespace DriverUltimator.Core.Engine;
@@ -15,6 +16,8 @@ public sealed class ScanEngine(
     IReadOnlyList<IDriverSource> sources,
     IAppLog log)
 {
+    private const string NvidiaVendorId = "10DE";
+
     public async Task<ScanResult> ScanAsync(IProgress<string>? status, CancellationToken ct)
     {
         status?.Report("Reading system details");
@@ -52,7 +55,7 @@ public sealed class ScanEngine(
 
             var useful = (candidates ?? [])
                 .Where(o => needsDriver || IsNewer(o, device))
-                .OrderByDescending(o => DriverVersion.ParseOrNull(o.EffectiveVersion), Comparer<DriverVersion?>.Create(CompareNullable))
+                .OrderByDescending(o => VersionFor(device, o.EffectiveVersion), Comparer<DriverVersion?>.Create(CompareNullable))
                 .ThenByDescending(o => o.ReleaseDate)
                 .ThenBy(o => o.Install.Method == InstallMethod.OpenUrl ? 1 : 0)
                 .ToList();
@@ -107,8 +110,8 @@ public sealed class ScanEngine(
             return decided;
         }
 
-        var offered = DriverVersion.ParseOrNull(offer.EffectiveVersion);
-        var installed = DriverVersion.ParseOrNull(device.DriverVersion);
+        var offered = VersionFor(device, offer.EffectiveVersion);
+        var installed = VersionFor(device, device.DriverVersion);
         if (offered is null)
         {
             return false;
@@ -144,6 +147,27 @@ public sealed class ScanEngine(
 
         return offeredDate.DayNumber < installedDate.DayNumber - 1;
     }
+
+    /// <summary>
+    /// A version on the scale used to compare drivers for <paramref name="device"/>. NVIDIA GPUs have two
+    /// numberings for one driver: Windows shows 32.0.15.8157 where NVIDIA says 581.57, and read as plain
+    /// numbers 581.57 is always "newer". For an NVIDIA display adapter every Windows-style version is
+    /// converted to NVIDIA's, so offers from the NVIDIA site, an OEM catalog and the Microsoft Update
+    /// Catalog rank against each other and the installed driver correctly.
+    /// </summary>
+    internal static DriverVersion? VersionFor(DeviceInfo device, string? version)
+    {
+        if (IsNvidiaDisplay(device) && NvidiaVersion.FromWindowsVersion(version) is { } nvidia)
+        {
+            return DriverVersion.ParseOrNull(nvidia);
+        }
+
+        return DriverVersion.ParseOrNull(version);
+    }
+
+    private static bool IsNvidiaDisplay(DeviceInfo device) =>
+        string.Equals(device.VendorId, NvidiaVendorId, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(device.DeviceClass, "Display", StringComparison.OrdinalIgnoreCase);
 
     private static int CompareNullable(DriverVersion? a, DriverVersion? b) => (a, b) switch
     {
