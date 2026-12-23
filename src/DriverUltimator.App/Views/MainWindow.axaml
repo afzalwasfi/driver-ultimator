@@ -1,0 +1,352 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:DriverUltimator.App.Controls"
+        xmlns:i="using:DriverUltimator.App.Branding"
+        xmlns:vm="using:DriverUltimator.App.ViewModels"
+        x:Class="DriverUltimator.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Width="1180" Height="760" MinWidth="960" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BoardBrush}"
+        Classes.reduce-motion="{Binding ReduceMotion}"
+        Title="Driver Ultimator">
+
+  <Window.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding ScanShortcutCommand}" />
+    <KeyBinding Gesture="Ctrl+I" Command="{Binding InstallShortcutCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding CloseSettingsCommand}" />
+  </Window.KeyBindings>
+
+  <Window.DataTemplates>
+    <!-- Group heading -->
+    <DataTemplate DataType="vm:GroupHeaderViewModel">
+      <Panel Margin="16,20,16,8">
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsStatic}">
+          <TextBlock Classes="subtitle" Text="{Binding Title}" />
+          <TextBlock Classes="subtitle muted figures" Text="{Binding CountText}" />
+        </StackPanel>
+        <Button Theme="{StaticResource SubtleButton}" Margin="-8,-4"
+                IsVisible="{Binding IsCollapsible}"
+                Command="{Binding ToggleCommand}"
+                AutomationProperties.Name="{Binding AccessibleName}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:IconView Data="{StaticResource IconChevronRight}" Classes.open="{Binding IsExpanded}" Classes="chevron" />
+            <TextBlock Classes="subtitle" Text="{Binding Title}" />
+            <TextBlock Classes="subtitle muted figures" Text="{Binding CountText}" />
+          </StackPanel>
+        </Button>
+      </Panel>
+    </DataTemplate>
+
+    <!-- Device or update row -->
+    <DataTemplate DataType="vm:DriverRowViewModel">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="16,12">
+        <Grid ColumnDefinitions="36,*,200,232,40" RowDefinitions="Auto,Auto">
+          <CheckBox Grid.Column="0" VerticalAlignment="Top" Margin="0,0,0,0" MinWidth="0" Padding="0"
+                    IsChecked="{Binding IsSelected}" IsVisible="{Binding CanSelect}"
+                    AutomationProperties.Name="{Binding SelectName}" />
+
+          <StackPanel Grid.Column="1" Spacing="4" Margin="0,0,24,0">
+            <TextBlock Classes="strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <c:StatusIcon Tone="{Binding Tone}" Width="16" Height="16" VerticalAlignment="Center"
+                            AutomationProperties.Name="{Binding StatusText}" />
+              <TextBlock Classes="caption strong" Text="{Binding StatusText}" VerticalAlignment="Center" />
+              <TextBlock Classes="caption muted" Text="{Binding Category}" VerticalAlignment="Center" Margin="6,0,0,0" />
+            </StackPanel>
+            <TextBlock Classes="caption muted" Text="{Binding ResultDetail}" IsVisible="{Binding HasResultDetail}" TextWrapping="Wrap" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="2" Spacing="4" Margin="0,0,16,0">
+            <TextBlock Classes="strong figures" Text="{Binding PrimaryVersion}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="caption muted figures" Text="{Binding VersionNote}" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="3" Spacing="4">
+            <TextBlock Text="{Binding SourceName}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="caption muted" Text="{Binding ReleaseText}" IsVisible="{Binding !InstallMode}" />
+            <ProgressBar IsVisible="{Binding ShowProgress}" IsIndeterminate="{Binding StageIndeterminate}"
+                         Minimum="0" Maximum="1" Value="{Binding StageFraction}" Margin="0,6,24,0" MinWidth="0"
+                         AutomationProperties.Name="{Binding StatusText}" />
+          </StackPanel>
+
+          <Button Grid.Column="4" Theme="{StaticResource SubtleButton}" VerticalAlignment="Top" HorizontalAlignment="Right"
+                  Width="32" Height="32" Padding="0" HorizontalContentAlignment="Center"
+                  IsVisible="{Binding HasSource}" Command="{Binding ToggleExpandCommand}"
+                  AutomationProperties.Name="{Binding ExpandName}" ToolTip.Tip="{Binding ExpandName}">
+            <c:IconView Data="{StaticResource IconChevronDown}" Classes="chevron-down" Classes.open="{Binding IsExpanded}" />
+          </Button>
+
+          <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Classes="reveal" Margin="0,12,0,4"
+                  IsVisible="{Binding IsExpanded}">
+            <StackPanel Spacing="4" MaxWidth="720" HorizontalAlignment="Left">
+              <TextBlock Classes="caption" Text="{Binding PackageText}" TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding OtherSources}" IsVisible="{Binding HasOtherSources}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Classes="caption muted" Text="{Binding}" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="caption muted" Text="{Binding Description}" IsVisible="{Binding HasDescription}" TextWrapping="Wrap" />
+              <Button Theme="{StaticResource LinkButton}" IsVisible="{Binding HasDetailsUrl}" Command="{Binding OpenDetailsCommand}" Margin="0,4,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="caption strong" Text="{Binding DetailsLinkText}" Foreground="{DynamicResource AccentBrush}" />
+                  <c:IconView Data="{StaticResource IconOpen}" Width="12" Height="12" Foreground="{DynamicResource AccentBrush}" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <!-- Source footer: quiet, one line per source -->
+    <DataTemplate DataType="vm:SourcesFooterViewModel">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="16,12,16,16">
+        <ItemsControl ItemsSource="{Binding Lines}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SourceLine">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:IconView Data="{StaticResource IconSourceWarning}" Width="12" Height="12" IsVisible="{Binding Failed}"
+                            Foreground="{DynamicResource UpdateBrush}" AutomationProperties.Name="Source problem" />
+                <TextBlock Classes="caption muted" Text="{Binding Text}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </DataTemplate>
+  </Window.DataTemplates>
+
+  <Window.Styles>
+    <Style Selector="c|IconView.chevron">
+      <Setter Property="RenderTransform" Value="rotate(0deg)" />
+    </Style>
+    <Style Selector="c|IconView.chevron.open">
+      <Setter Property="RenderTransform" Value="rotate(90deg)" />
+    </Style>
+    <Style Selector="c|IconView.chevron-down.open">
+      <Setter Property="RenderTransform" Value="rotate(180deg)" />
+    </Style>
+    <Style Selector="Window:not(.reduce-motion) c|IconView.chevron, Window:not(.reduce-motion) c|IconView.chevron-down">
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.infobar">
+      <Setter Property="CornerRadius" Value="{StaticResource SurfaceRadius}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="16,12" />
+    </Style>
+    <Style Selector="RadioButton, CheckBox, ToggleSwitch">
+      <Setter Property="FontSize" Value="14" />
+    </Style>
+  </Window.Styles>
+
+  <Panel>
+    <Grid RowDefinitions="Auto,Auto,Auto,*">
+
+      <!-- Header -->
+      <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto" Margin="32,16,24,0">
+        <i:AppMarkView Grid.Column="0" Width="32" Height="32" VerticalAlignment="Center" AutomationProperties.Name="Driver Ultimator" />
+        <TextBlock Grid.Column="1" Classes="subtitle" Text="Driver Ultimator" Margin="12,0,0,0" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="2" Classes="muted" Text="{Binding MachineText}" Margin="16,0,0,0" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
+        <Button Grid.Column="3" Theme="{StaticResource SubtleButton}" Command="{Binding ToggleSettingsCommand}"
+                AutomationProperties.Name="Settings" ToolTip.Tip="Settings">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:IconView Data="{StaticResource IconAdjust}" />
+            <TextBlock Text="Settings" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <!-- Banners -->
+      <StackPanel Grid.Row="1" Margin="32,16,32,0" Spacing="8">
+        <Border Classes="infobar reveal" IsVisible="{Binding HasError}"
+                Background="{DynamicResource ErrorBarBackgroundBrush}" BorderBrush="{DynamicResource ErrorBarBorderBrush}">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+            <c:StatusIcon Tone="Failed" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,12,0" AutomationProperties.Name="Error" />
+            <StackPanel Grid.Column="1" Spacing="2">
+              <TextBlock Classes="strong" Text="{Binding ErrorTitle}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="2" Content="Open log folder" Margin="16,0,0,0" VerticalAlignment="Center"
+                    Command="{Binding OpenLogFolderCommand}" />
+            <Button Grid.Column="3" Theme="{StaticResource SubtleButton}" Width="32" Height="32" Padding="0" Margin="12,-6,-8,-6"
+                    VerticalAlignment="Top" HorizontalContentAlignment="Center"
+                    Command="{Binding DismissErrorCommand}" AutomationProperties.Name="Dismiss" ToolTip.Tip="Dismiss">
+              <c:IconView Data="{StaticResource IconClose}" />
+            </Button>
+          </Grid>
+        </Border>
+
+        <Border Classes="infobar" IsVisible="{Binding ShowElevationBanner}"
+                Background="{DynamicResource InfoBarBackgroundBrush}" BorderBrush="{DynamicResource InfoBarBorderBrush}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <c:IconView Data="{StaticResource IconShield}" Foreground="{DynamicResource UpdateBrush}" VerticalAlignment="Top" Margin="0,2,12,0"
+                        AutomationProperties.Name="Administrator rights" />
+            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Classes="strong" Text="Administrator rights are needed to install drivers" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding ElevationText}" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="2" Content="Restart as administrator" Margin="16,0,0,0" VerticalAlignment="Center"
+                    IsVisible="{Binding CanRelaunchElevated}" Command="{Binding RelaunchElevatedCommand}" />
+          </Grid>
+        </Border>
+
+        <Border Classes="infobar reveal" IsVisible="{Binding ShowRestartConfirm}"
+                Background="{DynamicResource InfoBarBackgroundBrush}" BorderBrush="{DynamicResource InfoBarBorderBrush}">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+            <c:StatusIcon Tone="Restart" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,12,0" AutomationProperties.Name="Restart" />
+            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Classes="strong" Text="Restart your PC now?" />
+              <TextBlock Text="Save your work in other apps first. Your PC restarts in 5 seconds." TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="2" Classes="accent" Content="Restart" Margin="16,0,8,0" VerticalAlignment="Center" Command="{Binding ConfirmRestartCommand}" />
+            <Button Grid.Column="3" Content="Not now" VerticalAlignment="Center" Command="{Binding CancelRestartCommand}" />
+          </Grid>
+        </Border>
+      </StackPanel>
+
+      <!-- Hero: the health summary and the one primary action -->
+      <Grid Grid.Row="2" Margin="32,24,32,24" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+        <StackPanel Grid.Column="0" Spacing="8" MaxWidth="720" HorizontalAlignment="Left">
+          <TextBlock Classes="display" Text="{Binding Headline}" TextWrapping="Wrap" />
+          <TextBlock Classes="lead muted" Text="{Binding Support}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="24,0,0,4"
+                    IsVisible="{Binding ShowStrip}">
+          <Button Classes="hero" Content="{Binding SecondaryText}" IsVisible="{Binding HasSecondary}" Command="{Binding SecondaryCommand}" />
+          <Button Classes="hero" Classes.accent="{Binding PrimaryIsAccent}" Content="{Binding PrimaryText}"
+                  Command="{Binding PrimaryCommand}" MinWidth="168" />
+        </StackPanel>
+
+        <ProgressBar Grid.Row="1" Margin="0,16,0,0" Width="560" HorizontalAlignment="Left" MinWidth="0"
+                     IsVisible="{Binding IsProgressVisible}" Minimum="0" Maximum="100" Value="{Binding OverallProgress}"
+                     AutomationProperties.Name="Overall progress" />
+
+        <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" Margin="0,24,0,0" IsVisible="{Binding ShowStrip}">
+          <c:ConnectorStrip Grid.Column="0" Contacts="{Binding StripContacts}" IsSweeping="{Binding IsSweeping}"
+                            ReduceMotion="{Binding ReduceMotion}" MaxWidth="560" VerticalAlignment="Bottom"
+                            AutomationProperties.Name="{Binding StripSummary}" ToolTip.Tip="{Binding StripSummary}" />
+          <!-- While scanning, the live step sits where the legend will appear. -->
+          <TextBlock Grid.Column="1" Margin="24,0,0,6" VerticalAlignment="Bottom" Text="{Binding StepText}"
+                     IsVisible="{Binding HasStepText}" AutomationProperties.LiveSetting="Polite" />
+          <ItemsControl Grid.Column="1" ItemsSource="{Binding Legend}" Margin="24,0,0,6" VerticalAlignment="Bottom">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" ItemSpacing="20" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:LegendItem">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <c:StatusIcon Tone="{Binding Tone}" Width="16" Height="16" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
+      </Grid>
+
+      <!-- Results, install progress and summary: one panel, hairline rows, virtualised -->
+      <Border Grid.Row="3" Margin="32,0,32,24" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
+              BorderThickness="1" CornerRadius="{StaticResource SurfaceRadius}" ClipToBounds="True" IsVisible="{Binding ShowList}">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,0,8">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </ScrollViewer>
+      </Border>
+
+      <!-- First run and unavailable: what a scan does, in order -->
+      <Border Grid.Row="3" Margin="32,0,32,24" Padding="24" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
+              BorderThickness="1" CornerRadius="{StaticResource SurfaceRadius}" VerticalAlignment="Top" IsVisible="{Binding !ShowList}">
+        <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
+          <TextBlock Classes="subtitle" Text="How a scan works" />
+          <Grid ColumnDefinitions="32,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="12">
+            <TextBlock Grid.Row="0" Classes="strong figures" Foreground="{DynamicResource AccentBrush}" Text="1" />
+            <TextBlock Grid.Row="0" Grid.Column="1" TextWrapping="Wrap" Text="Driver Ultimator lists your devices and asks only official sources: your PC maker's catalog, NVIDIA, and the Microsoft Update Catalog." />
+            <TextBlock Grid.Row="1" Classes="strong figures" Foreground="{DynamicResource AccentBrush}" Text="2" />
+            <TextBlock Grid.Row="1" Grid.Column="1" TextWrapping="Wrap" Text="You see what is missing or out of date, and choose what to install. Firmware is never selected for you." />
+            <TextBlock Grid.Row="2" Classes="strong figures" Foreground="{DynamicResource AccentBrush}" Text="3" />
+            <TextBlock Grid.Row="2" Grid.Column="1" TextWrapping="Wrap" Text="Before installing, it checks each download's fingerprint and digital signature. On Windows it also creates a restore point." />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Settings: a pane over the right edge -->
+    <Panel IsVisible="{Binding IsSettingsOpen}">
+      <Border Background="{DynamicResource ScrimBrush}" PointerPressed="OnScrimPressed" />
+      <Border Classes="pane" Width="400" HorizontalAlignment="Right" Background="{DynamicResource PanelBrush}"
+              BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0" IsVisible="{Binding IsSettingsOpen}">
+        <Grid RowDefinitions="Auto,*">
+          <Grid ColumnDefinitions="*,Auto" Margin="24,20,16,8">
+            <TextBlock Classes="title" Text="Settings" VerticalAlignment="Center" />
+            <Button Grid.Column="1" x:Name="CloseSettingsButton" Theme="{StaticResource SubtleButton}" Width="32" Height="32" Padding="0"
+                    HorizontalContentAlignment="Center" Command="{Binding CloseSettingsCommand}"
+                    AutomationProperties.Name="Close settings" ToolTip.Tip="Close settings">
+              <c:IconView Data="{StaticResource IconClose}" />
+            </Button>
+          </Grid>
+          <ScrollViewer Grid.Row="1">
+            <StackPanel Margin="24,8,24,24" Spacing="24">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="subtitle" Text="Appearance" />
+                <RadioButton GroupName="theme" Content="Match my system" IsChecked="{Binding ThemeIsSystem}" />
+                <RadioButton GroupName="theme" Content="Light" IsChecked="{Binding ThemeIsLight}" />
+                <RadioButton GroupName="theme" Content="Dark" IsChecked="{Binding ThemeIsDark}" />
+                <CheckBox Content="Reduce motion" IsChecked="{Binding ReduceMotion}" Margin="0,8,0,0" />
+              </StackPanel>
+
+              <StackPanel Spacing="8">
+                <TextBlock Classes="subtitle" Text="Installing" />
+                <CheckBox IsChecked="{Binding CreateRestorePoint}" IsVisible="{Binding ShowRestorePointOption}">
+                  <TextBlock Text="Create a restore point before installing" TextWrapping="Wrap" />
+                </CheckBox>
+                <CheckBox IsChecked="{Binding IncludeFirmware}">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="Include firmware and BIOS updates" TextWrapping="Wrap" />
+                    <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                               Text="Shown in the results but never selected for you. Keep the PC plugged in while they install." />
+                  </StackPanel>
+                </CheckBox>
+              </StackPanel>
+
+              <StackPanel Spacing="8">
+                <TextBlock Classes="subtitle" Text="Troubleshooting" />
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Every scan and install is written to a daily log file." />
+                <Button Content="Open log folder" Command="{Binding OpenLogFolderCommand}" HorizontalAlignment="Left" />
+              </StackPanel>
+
+              <StackPanel Spacing="4">
+                <TextBlock Classes="subtitle" Text="About" Margin="0,0,0,4" />
+                <TextBlock Text="{Binding VersionText}" />
+                <Button Theme="{StaticResource LinkButton}" Command="{Binding OpenProjectPageCommand}" HorizontalAlignment="Left"
+                        AutomationProperties.Name="Open the project on GitHub">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="github.com/afzalwasfi/driver-ultimator" Foreground="{DynamicResource AccentBrush}" />
+                    <c:IconView Data="{StaticResource IconOpen}" Width="12" Height="12" Foreground="{DynamicResource AccentBrush}" />
+                  </StackPanel>
+                </Button>
+                <TextBlock Classes="muted" Text="MIT License" />
+                <TextBlock Classes="muted" Text="Made by afzalwasfi" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+    </Panel>
+  </Panel>
+</Window>
