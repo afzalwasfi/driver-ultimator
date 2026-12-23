@@ -65,9 +65,13 @@
           <StackPanel Grid.Column="3" Spacing="4">
             <TextBlock Text="{Binding SourceName}" TextTrimming="CharacterEllipsis" />
             <TextBlock Classes="caption muted" Text="{Binding ReleaseText}" IsVisible="{Binding !InstallMode}" />
-            <ProgressBar IsVisible="{Binding ShowProgress}" IsIndeterminate="{Binding StageIndeterminate}"
-                         Minimum="0" Maximum="1" Value="{Binding StageFraction}" Margin="0,6,24,0" MinWidth="0"
-                         AutomationProperties.Name="{Binding StatusText}" />
+            <!-- The track is drawn here so an indeterminate stage still reads as a bar, not a stray line. -->
+            <Border IsVisible="{Binding ShowProgress}" Margin="0,8,16,0" Height="4" CornerRadius="2"
+                    Background="{DynamicResource LineBrush}" ClipToBounds="True">
+              <ProgressBar IsIndeterminate="{Binding StageIndeterminate}" Background="Transparent"
+                           Minimum="0" Maximum="1" Value="{Binding StageFraction}" MinWidth="0" MinHeight="4" Height="4"
+                           AutomationProperties.Name="{Binding StatusText}" />
+            </Border>
           </StackPanel>
 
           <Button Grid.Column="4" Theme="{StaticResource SubtleButton}" VerticalAlignment="Top" HorizontalAlignment="Right"
@@ -101,21 +105,29 @@
       </Border>
     </DataTemplate>
 
-    <!-- Source footer: quiet, one line per source -->
+    <!-- Sources: what was asked and what it answered, one line per source -->
     <DataTemplate DataType="vm:SourcesFooterViewModel">
-      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="16,12,16,16">
+      <StackPanel Margin="16,20,16,12" Spacing="8">
+        <TextBlock Classes="subtitle" Text="Sources checked" />
         <ItemsControl ItemsSource="{Binding Lines}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="6" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:SourceLine">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <c:IconView Data="{StaticResource IconSourceWarning}" Width="12" Height="12" IsVisible="{Binding Failed}"
-                            Foreground="{DynamicResource UpdateBrush}" AutomationProperties.Name="Source problem" />
-                <TextBlock Classes="caption muted" Text="{Binding Text}" TextWrapping="Wrap" />
-              </StackPanel>
+              <Grid ColumnDefinitions="24,*">
+                <c:StatusIcon Tone="UpToDate" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0"
+                              IsVisible="{Binding !Failed}" AutomationProperties.Name="Checked" />
+                <c:IconView Data="{StaticResource IconSourceWarning}" VerticalAlignment="Top" Margin="0,2,0,0" IsVisible="{Binding Failed}"
+                            Foreground="{DynamicResource UpdateBrush}" AutomationProperties.Name="Could not be checked" />
+                <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Text}" TextWrapping="Wrap" />
+              </Grid>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-      </Border>
+      </StackPanel>
     </DataTemplate>
   </Window.DataTemplates>
 
@@ -255,9 +267,11 @@
         </Grid>
       </Grid>
 
-      <!-- Results, install progress and summary: one panel, hairline rows, virtualised -->
+      <!-- Results, install progress and summary: one panel, hairline rows, virtualised.
+           It sizes to its rows and scrolls only when they outgrow the window. -->
       <Border Grid.Row="3" Margin="32,0,32,24" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
-              BorderThickness="1" CornerRadius="{StaticResource SurfaceRadius}" ClipToBounds="True" IsVisible="{Binding ShowList}">
+              BorderThickness="1" CornerRadius="{StaticResource SurfaceRadius}" ClipToBounds="True" IsVisible="{Binding ShowList}"
+              VerticalAlignment="Top">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,0,8">
             <ItemsControl.ItemsPanel>

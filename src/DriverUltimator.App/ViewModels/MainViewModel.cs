@@ -141,6 +141,10 @@ public sealed partial class MainViewModel : ObservableObject
     public bool ShowList => Phase is AppPhase.Results or AppPhase.Installing or AppPhase.Done;
 
     // ----- Banners -----
+
+    /// <summary>Installing would need rights this process lacks. The banner shows only while that matters.</summary>
+    private bool _elevationNeeded;
+
     [ObservableProperty]
     public partial bool ShowElevationBanner { get; set; }
 
@@ -280,12 +284,14 @@ public sealed partial class MainViewModel : ObservableObject
 
         if (OperatingSystem.IsWindows() && !_services.Elevation.IsElevated)
         {
+            _elevationNeeded = true;
             ShowElevationBanner = true;
             CanRelaunchElevated = true;
             ElevationText = "You can scan now. Installing needs this app to run as administrator.";
         }
         else if (!_services.Elevation.CanInstall)
         {
+            _elevationNeeded = true;
             ShowElevationBanner = true;
             CanRelaunchElevated = false;
             ElevationText = "Install polkit (pkexec) so Driver Ultimator can ask for your password when it installs.";
@@ -619,6 +625,9 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var selected = SelectedRows().Count();
         var any = _missing.Concat(_updates).Concat(VisibleStandalone()).Any(r => r.HasOffer);
+
+        // Nothing to install means nothing needs administrator rights, so the banner would only be noise.
+        ShowElevationBanner = _elevationNeeded && any;
         IsPrimaryEnabled = true;
         PrimaryIsAccent = true;
         if (selected > 0)
@@ -698,9 +707,12 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
+        // Say what each source answered. "27 drivers offered" read as 27 updates on an up-to-date PC.
         var lines = _lastScan.Sources.Select(s => s.Succeeded
-            ? new SourceLine($"{s.SourceName}: checked, {Plural(s.OfferCount, "driver", "drivers")} offered.", false)
-            : new SourceLine($"{s.SourceName} could not be checked: {s.Error}", true)).ToList();
+            ? new SourceLine(s.OfferCount == 0
+                ? $"{s.SourceName} has no drivers for this PC's devices."
+                : $"{s.SourceName}: compared {Plural(s.OfferCount, "driver", "drivers")} with the ones you have.", false)
+            : new SourceLine($"{s.SourceName} could not be checked. {s.Error}", true)).ToList();
         Items.Add(new SourcesFooterViewModel(lines));
     }
 
@@ -980,6 +992,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Screenshot mode: swaps in a non-elevated banner without touching Core.</summary>
     internal void SimulateNotElevated()
     {
+        _elevationNeeded = true;
         ShowElevationBanner = true;
         CanRelaunchElevated = true;
         ElevationText = "You can scan now. Installing needs this app to run as administrator.";

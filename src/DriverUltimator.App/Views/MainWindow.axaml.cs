@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using DriverUltimator.App.ViewModels;
@@ -26,15 +27,23 @@ public partial class MainWindow : Window
             }
         };
         viewModel.RequestClose += Close;
+
+        // Remember how the user last drove the app, so focus moved for them only shows a ring for keyboard use.
+        AddHandler(KeyDownEvent, (_, _) => _lastInputWasKeyboard = true, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, (_, _) => _lastInputWasKeyboard = false, RoutingStrategies.Tunnel);
+
         viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.IsSettingsOpen) && viewModel.IsSettingsOpen)
             {
                 // Move focus into the pane once its 160 ms slide-in has finished.
-                DispatcherTimer.RunOnce(() => this.FindControl<Button>("CloseSettingsButton")?.Focus(NavigationMethod.Tab), TimeSpan.FromMilliseconds(200));
+                var method = _lastInputWasKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer;
+                DispatcherTimer.RunOnce(() => this.FindControl<Button>("CloseSettingsButton")?.Focus(method), TimeSpan.FromMilliseconds(200));
             }
         };
     }
+
+    private bool _lastInputWasKeyboard;
 
     private void TrySetIcon()
     {
