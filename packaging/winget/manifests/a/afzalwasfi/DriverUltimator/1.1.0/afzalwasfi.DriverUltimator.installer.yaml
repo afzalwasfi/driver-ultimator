@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: afzalwasfi.DriverUltimator
+PackageVersion: 1.1.0
+MinimumOSVersion: 10.0.0.0
+InstallerType: inno
+Scope: user
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+InstallerSwitches:
+  Custom: /CURRENTUSER
+UpgradeBehavior: install
+ProductCode: '{295D4BC3-6EEE-4486-BE6B-AD0FD5342A2B}_is1'
+ReleaseDate: 2026-12-23
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/afzalwasfi/driver-ultimator/releases/download/v1.1.0/DriverUltimator-Setup-1.1.0-win-x64.exe
+  InstallerSha256: 007DB15A76DA10C7647B0876A9F04D722FFF88F1E2D051225A84E3CBE8DA8CEE
+ManifestType: installer
+ManifestVersion: 1.28.0
