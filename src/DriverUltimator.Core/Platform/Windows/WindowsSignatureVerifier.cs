@@ -56,7 +56,7 @@ public sealed class WindowsSignatureVerifier(IAppLog log) : ISignatureVerifier
         return new SignatureResult(true, signer, null);
     }
 
-    private string? SignerSubject(string filePath)
+    private X500DistinguishedName? SignerSubject(string filePath)
     {
         try
         {
@@ -65,7 +65,10 @@ public sealed class WindowsSignatureVerifier(IAppLog log) : ISignatureVerifier
 #pragma warning disable SYSLIB0057
             using var certificate = X509Certificate.CreateFromSignedFile(filePath);
 #pragma warning restore SYSLIB0057
-            return certificate.Subject;
+
+            // The parsed name, not the display string: a value containing ", O=..." cannot pose as another field.
+            using var parsed = X509CertificateLoader.LoadCertificate(certificate.GetRawCertData());
+            return parsed.SubjectName;
         }
         catch (CryptographicException ex)
         {
@@ -118,22 +121,64 @@ internal static class SignatureErrors
         _ => $"Windows could not verify the file's digital signature (error 0x{hresult:X8}). It was not installed.",
     };
 
-    /// <summary>True when no signer is expected or the subject contains it, ignoring case.</summary>
-    public static bool SignerMatches(string subject, string? expectedSigner) =>
-        string.IsNullOrWhiteSpace(expectedSigner) || subject.Contains(expectedSigner.Trim(), StringComparison.OrdinalIgnoreCase);
+    private const string CommonNameOid = "2.5.4.3";
+    private const string OrganizationOid = "2.5.4.10";
+
+    /// <summary>
+    /// True when no signer is expected, or the certificate's common name or organization contains the expected
+    /// name as whole words, ignoring case. Other fields (locality, state, OU) never count, and neither does the
+    /// name inside a longer word: "Dell" matches "Dell Inc" but not "Cordell Software" or "L=Dell Rapids".
+    /// </summary>
+    public static bool SignerMatches(X500DistinguishedName subject, string? expectedSigner)
+    {
+        if (string.IsNullOrWhiteSpace(expectedSigner))
+        {
+            return true;
+        }
+
+        var expected = expectedSigner.Trim();
+        foreach (var part in subject.EnumerateRelativeDistinguishedNames())
+        {
+            if (!part.HasMultipleElements
+                && part.GetSingleElementType().Value is CommonNameOid or OrganizationOid
+                && part.GetSingleElementValue() is { } value
+                && ContainsWholeWords(value, expected))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>The CN of a distinguished name, or the whole name when it has none.</summary>
-    public static string CommonName(string subject)
+    public static string CommonName(X500DistinguishedName subject)
     {
-        foreach (var part in new X500DistinguishedName(subject).EnumerateRelativeDistinguishedNames())
+        foreach (var part in subject.EnumerateRelativeDistinguishedNames())
         {
-            if (part.GetSingleElementType().Value == "2.5.4.3" && part.GetSingleElementValue() is { Length: > 0 } cn)
+            if (!part.HasMultipleElements && part.GetSingleElementType().Value == CommonNameOid && part.GetSingleElementValue() is { Length: > 0 } cn)
             {
                 return cn;
             }
         }
 
-        return subject;
+        return subject.Name;
+    }
+
+    private static bool ContainsWholeWords(string value, string expected)
+    {
+        for (var start = value.IndexOf(expected, StringComparison.OrdinalIgnoreCase);
+             start >= 0;
+             start = value.IndexOf(expected, start + 1, StringComparison.OrdinalIgnoreCase))
+        {
+            var end = start + expected.Length;
+            if ((start == 0 || !char.IsLetterOrDigit(value[start - 1])) && (end == value.Length || !char.IsLetterOrDigit(value[end])))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
 

@@ -8,7 +8,7 @@ using DriverUltimator.Core.Models;
 namespace DriverUltimator.Core.Infrastructure;
 
 /// <summary>
-/// Downloads a file over HTTP(S) into a folder, streaming to "&lt;name&gt;.part" and moving it into place
+/// Downloads a file over HTTPS (http:// links are upgraded) into a folder, streaming to "&lt;name&gt;.part" and moving it into place
 /// only after the expected hash (SHA-256, else SHA-1, else MD5) matches. Retries transient network
 /// and disk failures, and treats a connection that delivers no bytes for a while as stalled.
 /// Works on every OS.
@@ -17,6 +17,8 @@ public sealed class HttpDownloader : IDownloader
 {
     private const int MaxRetries = 3;
     private const int BufferSize = 81920;
+    private const long MinSizeSlack = 64L * 1024 * 1024;
+    private const long MaxUnknownSize = 8L * 1024 * 1024 * 1024;
     private static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(100);
 
     private readonly HttpClient _http;
@@ -103,48 +105,51 @@ public sealed class HttpDownloader : IDownloader
         }
 
         var partial = destination + ".part";
-        for (var attempt = 0; ; attempt++)
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            try
+            for (var attempt = 0; ; attempt++)
             {
-                var actualHash = await DownloadOnceAsync(spec, partial, expected, progress, ct).ConfigureAwait(false);
-                if (expected is not null && !expected.Matches(actualHash))
+                ct.ThrowIfCancellationRequested();
+                try
                 {
-                    TryDelete(partial);
-                    throw new InvalidDataException(
-                        $"The downloaded file {spec.FileName} is damaged or not the expected file: its {expected.Name} is {actualHash} " +
-                        $"but the vendor's catalog says {expected.Hex}. It was deleted. Try again later, and if this keeps happening the vendor may have replaced the file.");
-                }
+                    var actualHash = await DownloadOnceAsync(spec, partial, expected, progress, ct).ConfigureAwait(false);
+                    if (expected is not null && !expected.Matches(actualHash))
+                    {
+                        throw new InvalidDataException(
+                            $"The downloaded file {spec.FileName} is damaged or not the expected file: its {expected.Name} is {actualHash} " +
+                            $"but the vendor's catalog says {expected.Hex}. It was deleted. Try again later, and if this keeps happening the vendor may have replaced the file.");
+                    }
 
-                File.Move(partial, destination, overwrite: true);
-                _log.Info(expected is null
-                    ? $"Downloaded {spec.FileName} (no hash was published to check it against)."
-                    : $"Downloaded {spec.FileName}; {expected.Name} verified.");
-                return destination;
-            }
-            catch (Exception ex) when (attempt < MaxRetries && IsTransient(ex, ct))
-            {
-                var delay = _backoff(attempt + 1);
-                _log.Warn($"Download of {spec.FileName} failed ({ex.Message}). Retrying in {delay.TotalSeconds:0} s (retry {attempt + 1} of {MaxRetries}).");
-                await Task.Delay(delay, ct).ConfigureAwait(false);
-                if (_waitForNetwork is not null)
+                    File.Move(partial, destination, overwrite: true);
+                    _log.Info(expected is null
+                        ? $"Downloaded {spec.FileName} (no hash was published to check it against)."
+                        : $"Downloaded {spec.FileName}; {expected.Name} verified.");
+                    return destination;
+                }
+                catch (Exception ex) when (attempt < MaxRetries && IsTransient(ex, ct))
                 {
-                    await _waitForNetwork(spec.Url.Host, ct).ConfigureAwait(false);
+                    var delay = _backoff(attempt + 1);
+                    _log.Warn($"Download of {spec.FileName} failed ({ex.Message}). Retrying in {delay.TotalSeconds:0} s (retry {attempt + 1} of {MaxRetries}).");
+                    await Task.Delay(delay, ct).ConfigureAwait(false);
+                    if (_waitForNetwork is not null)
+                    {
+                        await _waitForNetwork(spec.Url.Host, ct).ConfigureAwait(false);
+                    }
+                }
+                catch (Exception ex) when (IsTransient(ex, ct))
+                {
+                    throw new IOException(
+                        $"Could not download {spec.FileName} after {MaxRetries + 1} attempts: {ex.Message} Check your internet connection and try again.",
+                        ex);
                 }
             }
-            catch (Exception ex) when (IsTransient(ex, ct))
-            {
-                TryDelete(partial);
-                throw new IOException(
-                    $"Could not download {spec.FileName} after {MaxRetries + 1} attempts: {ex.Message} Check your internet connection and try again.",
-                    ex);
-            }
-            catch (Exception) when (!ct.IsCancellationRequested)
-            {
-                TryDelete(partial);
-                throw;
-            }
+        }
+        catch
+        {
+            // Every way out except success, cancellation included, removes the unverified bytes, so a
+            // folder the user chose to save into never ends up holding a half-downloaded package.
+            TryDelete(partial);
+            throw;
         }
     }
 
@@ -172,11 +177,17 @@ public sealed class HttpDownloader : IDownloader
         try
         {
             stall.CancelAfter(_stallTimeout);
-            using var request = new HttpRequestMessage(HttpMethod.Get, spec.Url);
+            using var request = new HttpRequestMessage(HttpMethod.Get, SecureUrl(spec.Url));
             using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
                 throw new HttpRequestException(DescribeStatus(spec, response.StatusCode), null, response.StatusCode);
+            }
+
+            var limit = MaxBytes(spec.SizeBytes);
+            if (response.Content.Headers.ContentLength is { } length && length > limit)
+            {
+                throw TooLarge(spec, length);
             }
 
             var total = response.Content.Headers.ContentLength ?? spec.SizeBytes;
@@ -203,6 +214,11 @@ public sealed class HttpDownloader : IDownloader
                         await target.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
                         hash?.AppendData(buffer, 0, read);
                         received += read;
+                        if (received > limit)
+                        {
+                            throw TooLarge(spec, received);
+                        }
+
                         if (sinceReport.Elapsed >= ProgressInterval)
                         {
                             progress?.Report(new DownloadProgress(received, total));
@@ -225,6 +241,29 @@ public sealed class HttpDownloader : IDownloader
             throw new TimeoutException($"The download stalled: no data arrived for {_stallTimeout.TotalSeconds:0} seconds.");
         }
     }
+
+    /// <summary>
+    /// The URL with http:// replaced by https://. Catalog URLs come from vendor data, and some sources pass any
+    /// scheme through. Over plain HTTP, anyone on the network could swap the file for an older vendor-signed one
+    /// when no hash is published. Every vendor host serves its files over HTTPS too. (HttpClient itself already
+    /// refuses to follow a redirect from HTTPS to HTTP.)
+    /// </summary>
+    internal static Uri SecureUrl(Uri url) =>
+        url.Scheme == Uri.UriSchemeHttp ? new UriBuilder(url) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri : url;
+
+    /// <summary>
+    /// The most bytes accepted for a download: the catalog size plus the same again (at least 64 MiB) as room
+    /// for a catalog that lists a stale size, or 8 GiB when no size is listed. Without it a server that never
+    /// ends its response, or announces a huge one, fills the disk before any hash can be checked.
+    /// </summary>
+    internal static long MaxBytes(long? catalogSize) =>
+        catalogSize is > 0 and var size ? size + Math.Max(size, MinSizeSlack) : MaxUnknownSize;
+
+    /// <summary>Not transient: retrying would only fetch the same oversized response again.</summary>
+    private static InvalidDataException TooLarge(DownloadSpec spec, long bytes) => new(
+        $"The server sent more data for {spec.FileName} than expected ({bytes:N0} bytes" +
+        (spec.SizeBytes is > 0 ? $"; the vendor's catalog lists {spec.SizeBytes:N0}" : string.Empty) +
+        "), so the download was stopped and deleted. Try again later.");
 
     private static string DescribeStatus(DownloadSpec spec, HttpStatusCode status)
     {

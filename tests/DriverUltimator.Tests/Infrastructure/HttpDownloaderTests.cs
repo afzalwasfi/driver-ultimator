@@ -221,6 +221,100 @@ public sealed class HttpDownloaderTests : IDisposable
         Assert.Equal(1, handler.Calls);
     }
 
+    [Fact]
+    public async Task Plain_http_links_are_fetched_over_https()
+    {
+        var handler = new FakeHandler(_ => FakeHandler.Ok(Payload));
+        var spec = Spec() with { Url = new Uri("http://ftp.hp.com:80/pub/softpaq/sp99999.exe") };
+
+        await Downloader(handler).DownloadAsync(spec, _dir, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new Uri("https://ftp.hp.com/pub/softpaq/sp99999.exe"), handler.LastUrl);
+    }
+
+    [Fact]
+    public async Task Https_links_are_used_unchanged()
+    {
+        var handler = new FakeHandler(_ => FakeHandler.Ok(Payload));
+        var spec = Spec() with { Url = new Uri("https://downloads.example.com:8443/a/sp99999.exe?x=1") };
+
+        await Downloader(handler).DownloadAsync(spec, _dir, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(spec.Url, handler.LastUrl);
+    }
+
+    [Fact]
+    public async Task Announced_length_far_beyond_the_catalog_size_is_refused_before_writing()
+    {
+        var handler = new FakeHandler(_ => FakeHandler.WithStream(new EndlessStream(), 50L * 1024 * 1024 * 1024));
+
+        var ex = await Assert.ThrowsAsync<InvalidDataException>(() => Downloader(handler).DownloadAsync(Spec() with { SizeBytes = Payload.Length }, _dir, null, TestContext.Current.CancellationToken));
+
+        Assert.Contains("more data", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(1, handler.Calls);
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public async Task Body_without_a_length_is_cut_off_once_it_passes_the_limit()
+    {
+        var stream = new EndlessStream();
+        var handler = new FakeHandler(_ => FakeHandler.WithStream(stream, null));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => Downloader(handler).DownloadAsync(Spec() with { SizeBytes = Payload.Length }, _dir, null, TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, handler.Calls);
+        Assert.InRange(stream.Delivered, HttpDownloader.MaxBytes(Payload.Length), HttpDownloader.MaxBytes(Payload.Length) + 1024 * 1024);
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public void Size_limit_leaves_room_over_the_catalog_size_and_caps_unknown_sizes()
+    {
+        Assert.Equal(1000 + (64L * 1024 * 1024), HttpDownloader.MaxBytes(1000));
+        Assert.Equal(3L * 1024 * 1024 * 1024, HttpDownloader.MaxBytes(1536L * 1024 * 1024));
+        Assert.Equal(8L * 1024 * 1024 * 1024, HttpDownloader.MaxBytes(null));
+        Assert.Equal(8L * 1024 * 1024 * 1024, HttpDownloader.MaxBytes(0));
+    }
+
+    [Fact]
+    public async Task Body_matching_the_catalog_size_without_a_length_header_downloads()
+    {
+        var handler = new FakeHandler(_ => FakeHandler.WithStream(new MemoryStream(Payload), null));
+
+        var path = await Downloader(handler).DownloadAsync(Spec(sha256: Sha256(Payload)) with { SizeBytes = Payload.Length }, _dir, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(Payload, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Cancelling_mid_download_leaves_no_partial_file()
+    {
+        using var cts = new CancellationTokenSource();
+        var handler = new FakeHandler(_ => FakeHandler.WithStream(new CancellingStream(Payload, cancelAfter: 50_000, cts), Payload.Length));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Downloader(handler).DownloadAsync(Spec(sha256: Sha256(Payload)), _dir, null, cts.Token));
+
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public async Task Cancelling_while_waiting_to_retry_leaves_no_partial_file()
+    {
+        using var cts = new CancellationTokenSource();
+        var handler = new FakeHandler(_ => FakeHandler.WithStream(new FailingStream(Payload, failAfter: 50_000), Payload.Length));
+        var downloader = new HttpDownloader(new HttpClient(handler), NullAppLog.Instance, TimeSpan.FromSeconds(30), _ =>
+        {
+            cts.Cancel();
+            return TimeSpan.FromSeconds(30);
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => downloader.DownloadAsync(Spec(sha256: Sha256(Payload)), _dir, null, cts.Token));
+
+        Assert.Equal(1, handler.Calls);
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
     /// <summary>Reports synchronously, unlike <see cref="Progress{T}"/>, so tests can assert on the last value.</summary>
     private sealed class SyncProgress<T>(Action<T> report) : IProgress<T>
     {
@@ -232,6 +326,8 @@ public sealed class HttpDownloaderTests : IDisposable
         private int _calls;
 
         public int Calls => _calls;
+
+        public Uri? LastUrl { get; private set; }
 
         public static HttpResponseMessage Ok(byte[] body) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(body) };
 
@@ -245,6 +341,7 @@ public sealed class HttpDownloaderTests : IDisposable
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var call = Interlocked.Increment(ref _calls);
+            LastUrl = request.RequestUri;
             return Task.FromResult(respond(call));
         }
     }
@@ -259,6 +356,61 @@ public sealed class HttpDownloaderTests : IDisposable
             }
 
             return await base.ReadAsync(buffer[..Math.Min(buffer.Length, failAfter - (int)Position)], cancellationToken);
+        }
+    }
+
+    /// <summary>Never ends: every read fills the buffer with zeros, as a misbehaving server streaming forever would.</summary>
+    private sealed class EndlessStream : Stream
+    {
+        public long Delivered { get; private set; }
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => Delivered; set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            Array.Clear(buffer, offset, count);
+            Delivered += count;
+            return count;
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            buffer.Span.Clear();
+            Delivered += buffer.Length;
+            return ValueTask.FromResult(buffer.Length);
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    /// <summary>Delivers <paramref name="cancelAfter"/> bytes, then cancels the caller's token and waits for it.</summary>
+    private sealed class CancellingStream(byte[] data, int cancelAfter, CancellationTokenSource cts) : MemoryStream(data)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Position >= cancelAfter)
+            {
+                await cts.CancelAsync();
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            return await base.ReadAsync(buffer[..Math.Min(buffer.Length, cancelAfter - (int)Position)], cancellationToken);
         }
     }
 
