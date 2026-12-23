@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\DriverUltimator.Core\DriverUltimator.Core.csproj" />
+    <!-- The view models, so their state flow and command guards are tested without a window. -->
+    <ProjectReference Include="..\..\src\DriverUltimator.App\DriverUltimator.App.csproj" />
   </ItemGroup>
 
 </Project>

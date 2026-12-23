@@ -262,10 +262,15 @@ public sealed partial class FindViewModel : ObservableObject
                 ? await _finder.FindModelsAsync(q, status, cts.Token)
                 : await _finder.SearchAsync(q, status, cts.Token);
 
-            // This PC's name didn't find its catalog entry: look it up by the key its maker uses.
+            // This PC's name didn't find its catalog entry: look it up by the key its maker uses. If the
+            // key finds nothing either, keep what the name found, so the page quotes what was searched.
             if (openThisPc && ThisPcModels(result.Models).Count == 0 && _thisPcQuery is { } key && !string.Equals(key, q, StringComparison.OrdinalIgnoreCase))
             {
-                result = await _finder.FindModelsAsync(key, status, cts.Token);
+                var byKey = await _finder.FindModelsAsync(key, status, cts.Token);
+                if (byKey.Models.Count > 0)
+                {
+                    result = byKey;
+                }
             }
 
             if (cts != _loadCts)
@@ -387,7 +392,9 @@ public sealed partial class FindViewModel : ObservableObject
             return;
         }
 
+        // Forget the load as well as cancelling it: a catalog that answers anyway must not fill this page.
         _loadCts?.Cancel();
+        _loadCts = null;
         IsWorking = false;
         StatusText = null;
         ShowSearchStage(Query);
@@ -458,7 +465,7 @@ public sealed partial class FindViewModel : ObservableObject
             _log.Error($"Listing Windows versions for {model.Name} failed", ex);
             if (cts == _loadCts)
             {
-                ShowItems([new FindNote($"The {catalog.DisplayName} could not be read. {ex.Message}", IsWarning: true)]);
+                ShowItems([new FindNote($"The {catalog.DisplayName} could not be read. {ex.Message} Check your internet connection and try again.", IsWarning: true)]);
             }
 
             return;
@@ -478,7 +485,7 @@ public sealed partial class FindViewModel : ObservableObject
 
     partial void OnSelectedOsChanged(CatalogOs? value)
     {
-        if (!_choosingOs && value is not null && Stage == FindStage.Model)
+        if (!_choosingOs && !IsSaving && value is not null && Stage == FindStage.Model)
         {
             _ = LoadDriversAsync();
         }
@@ -606,9 +613,10 @@ public sealed partial class FindViewModel : ObservableObject
     {
         if (IsSaving)
         {
-            _saveCts?.Cancel();
+            // Say so before cancelling: a download can end inside Cancel(), and its summary must win.
             SaveSummary = "Stopping";
             SaveSummaryIsWarning = false;
+            _saveCts?.Cancel();
             return;
         }
 
