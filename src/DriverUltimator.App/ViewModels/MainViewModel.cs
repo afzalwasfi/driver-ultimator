@@ -438,12 +438,14 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (_cts is { IsCancellationRequested: false } cts)
         {
-            cts.Cancel();
+            // Change the button before cancelling: work can finish inside Cancel(), and its state must win.
             if (Phase == AppPhase.Installing)
             {
                 PrimaryText = "Stopping after this driver";
                 IsPrimaryEnabled = false;
             }
+
+            cts.Cancel();
         }
     }
 
@@ -643,8 +645,10 @@ public sealed partial class MainViewModel : ObservableObject
         // Counts live in the legend beside the strip; the sentence says what was done.
         var devices = _lastScan.Devices.Count;
         Support = attention == 0
-            ? $"All {devices} devices have the newest driver their makers publish. Checked at {checkedAt}."
-            : $"Checked {devices} devices against official sources at {checkedAt}. Review the list, then install.";
+            ? devices == 1
+                ? $"The 1 device checked has the newest driver its maker publishes. Checked at {checkedAt}."
+                : $"All {devices.ToString(Culture)} devices have the newest driver their makers publish. Checked at {checkedAt}."
+            : $"Checked {Plural(devices, "device", "devices")} against official sources at {checkedAt}. Review the list, then install.";
 
         // Strip and legend
         var contacts = new List<StatusTone>();
@@ -985,13 +989,21 @@ public sealed partial class MainViewModel : ObservableObject
         Legend.Add(new LegendItem(StatusTone.Installed, $"{succeeded.Count} installed"));
         if (restart > 0)
         {
-            Legend.Add(new LegendItem(StatusTone.Restart, $"{restart} need a restart"));
+            Legend.Add(new LegendItem(StatusTone.Restart, Plural(restart, "needs a restart", "need a restart")));
         }
 
-        var notStarted = failed.Count(r => r.Stage == InstallStage.Skipped);
-        if (failed.Count - notStarted > 0)
+        // Skipped means two things: never started (the user stopped first), or run but changed nothing.
+        var notStarted = failed.Count(r => r.IsNotStarted);
+        var unchanged = failed.Count(r => r.Stage == InstallStage.Skipped && !r.IsNotStarted);
+        var notInstalled = failed.Count - notStarted - unchanged;
+        if (notInstalled > 0)
         {
-            Legend.Add(new LegendItem(StatusTone.Failed, $"{failed.Count - notStarted} not installed"));
+            Legend.Add(new LegendItem(StatusTone.Failed, $"{notInstalled} not installed"));
+        }
+
+        if (unchanged > 0)
+        {
+            Legend.Add(new LegendItem(StatusTone.NoDriver, $"{unchanged} left unchanged"));
         }
 
         if (notStarted > 0)

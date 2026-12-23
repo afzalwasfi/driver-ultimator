@@ -205,8 +205,12 @@ public sealed partial class DriverRowViewModel : ObservableObject
 
     public bool NeedsRestart => Stage == InstallStage.SucceededRebootRequired;
 
+    /// <summary>Installing stopped before this driver ran, as opposed to an installer that changed nothing.</summary>
+    public bool IsNotStarted { get; private set; }
+
     public void BeginInstall()
     {
+        IsNotStarted = false;
         InstallMode = true;
         IsExpanded = false;
         Stage = InstallStage.Queued;
@@ -245,13 +249,18 @@ public sealed partial class DriverRowViewModel : ObservableObject
             InstallStage.Succeeded => (StatusTone.Installed, "Installed"),
             InstallStage.SucceededRebootRequired => (StatusTone.Restart, "Installed, restart needed"),
             InstallStage.OpenedInBrowser => (StatusTone.Installed, "Opened the official download page"),
-            InstallStage.Skipped => (StatusTone.NoDriver, "Skipped"),
+            InstallStage.Skipped => (StatusTone.NoDriver, "Nothing changed"),
             InstallStage.Failed => (StatusTone.Failed, "Not installed"),
             _ => (StatusTone.Neutral, "Waiting"),
         };
         if (progress.Stage == InstallStage.Failed)
         {
             ResultDetail = string.IsNullOrWhiteSpace(progress.Message) ? "The installer reported a problem. Details are in the log." : progress.Message;
+        }
+        else if (progress.Stage == InstallStage.Skipped)
+        {
+            // The summary says "the reason is below", so keep the installer's reason.
+            ResultDetail = string.IsNullOrWhiteSpace(progress.Message) ? "The installer ran but changed nothing. Details are in the log." : progress.Message;
         }
 
         return true;
@@ -261,6 +270,7 @@ public sealed partial class DriverRowViewModel : ObservableObject
     {
         if (!IsTerminal)
         {
+            IsNotStarted = true;
             Stage = InstallStage.Skipped;
             Tone = StatusTone.NoDriver;
             StatusText = "Not started";
