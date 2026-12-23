@@ -79,10 +79,13 @@ deb_version="$(printf '%s' "$version" | sed 's/-/~/g')"
 [ -f "$app_project" ] || die "App project not found at $app_project."
 [ -f "$desktop_file" ] || die "Desktop file not found at $desktop_file."
 # Check the entry against the Desktop Entry Specification when the validator is installed
-# (desktop-file-utils), so a broken entry never ships in the .deb or the AppImage.
+# (desktop-file-utils). Only a warning: older validators may not know Version=1.5 yet.
 if command -v desktop-file-validate >/dev/null 2>&1; then
-    desktop-file-validate "$desktop_file" || die "$desktop_file does not follow the Desktop Entry Specification."
+    desktop-file-validate "$desktop_file" \
+        || printf 'WARNING: desktop-file-validate reported problems in %s (see above).\n' "$desktop_file" >&2
 fi
+[ -f "$root/LICENSE" ] || die "LICENSE not found at $root/LICENSE."
+[ -f "$root/THIRD-PARTY-NOTICES.txt" ] || die "THIRD-PARTY-NOTICES.txt not found at $root/THIRD-PARTY-NOTICES.txt."
 [ -f "$icon_256" ] || die "Icon not found at $icon_256."
 [ -f "$icon_512" ] || die "Icon not found at $icon_512."
 
@@ -136,6 +139,8 @@ rm -rf "$publish_dir"
 
 [ -f "$publish_dir/$exe_name" ] || die "Publish did not produce $publish_dir/$exe_name. Check the App project's AssemblyName."
 chmod 0755 "$publish_dir/$exe_name"
+# Both packages copy the publish folder, so the licences ship in the .deb and the AppImage.
+install -m 0644 "$root/LICENSE" "$root/THIRD-PARTY-NOTICES.txt" "$publish_dir/"
 
 mkdir -p "$dist_dir"
 rm -f "$dist_dir/$deb_file" "$dist_dir/$appimage_file" "$dist_dir/$sums_file"
