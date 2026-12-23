@@ -10,6 +10,12 @@ namespace DriverUltimator.Core.Sources.Windows;
 /// <summary>Where a model's catalog cab lives, from CatalogIndexPC.</summary>
 internal sealed record DellModelCatalogRef(string Path, string? Sha256, string? Name);
 
+/// <summary>One model of a CatalogIndexPC entry: brand display ("Latitude"), model display ("7420") and BIOS system ID.</summary>
+internal sealed record DellIndexModel(string Brand, string Model, string SystemId);
+
+/// <summary>A CatalogIndexPC entry: the models one catalog covers, and where that catalog lives.</summary>
+internal sealed record DellIndexEntry(IReadOnlyList<DellIndexModel> Models, DellModelCatalogRef Catalog);
+
 internal sealed record DellPciInfo(string VendorId, string DeviceId, string? SubVendorId, string? SubDeviceId);
 
 internal sealed record DellPnpInfo(string PnpId, string ProductId);
@@ -74,11 +80,52 @@ internal static class DellCatalog
             return null;
         }
 
-        var info = groupManifest.Elements().FirstOrDefault(e => e.Name.LocalName == "ManifestInformation");
-        var path = ((string?)info?.Attribute("path"))?.Trim();
-        return string.IsNullOrEmpty(path)
-            ? null
-            : new DellModelCatalogRef(path, Hash(info!, "SHA256"), Display(groupManifest)?.Trim());
+        return CatalogRef(groupManifest);
+    }
+
+    /// <summary>
+    /// Every model a GroupManifest of CatalogIndexPC covers, with its catalog, or null when the entry has no
+    /// catalog path or no model. In the real index each entry names one brand and one model.
+    /// </summary>
+    public static DellIndexEntry? ParseIndexEntry(XElement groupManifest)
+    {
+        var catalog = CatalogRef(groupManifest);
+        if (catalog is null)
+        {
+            return null;
+        }
+
+        var models = new List<DellIndexModel>();
+        foreach (var brand in Child(groupManifest, "SupportedSystems")?.Elements().Where(e => e.Name.LocalName == "Brand") ?? [])
+        {
+            var brandName = Display(brand) ?? string.Empty;
+            foreach (var model in brand.Elements().Where(e => e.Name.LocalName == "Model"))
+            {
+                var systemId = Attr(model, "systemID");
+                var modelName = Display(model);
+                if (systemId is not null && !string.IsNullOrEmpty(modelName))
+                {
+                    models.Add(new DellIndexModel(brandName, modelName, systemId.ToUpperInvariant()));
+                }
+            }
+        }
+
+        return models.Count == 0 ? null : new DellIndexEntry(models, catalog);
+    }
+
+    /// <summary>
+    /// The names a model is sold under, from its brand ("Latitude", "XPS Notebook") and model text ("7420",
+    /// "Inspiron 14 7420 2-in-1", "3630,Precision 3630 XL Tower"). The model text is split at commas, and the
+    /// brand is put in front only when the text does not already start with the brand's first word.
+    /// </summary>
+    public static IReadOnlyList<string> ModelNames(DellIndexModel model)
+    {
+        var brandWord = model.Brand.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
+        return model.Model
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(part => brandWord.Length == 0 || StartsWithWord(part, brandWord) ? part : model.Brand + " " + part)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     public static DellComponent? ParseComponent(XElement c)
@@ -131,24 +178,29 @@ internal static class DellCatalog
     /// "Windows 11" in the name) count only from build 22000; on Windows 11, Windows 10 entries count too.
     /// Components with no OS list (some firmware) are not OS-specific.
     /// </summary>
-    public static bool AppliesTo(DellComponent c, SystemInfo system)
-    {
-        if (!OfferedTypes.Contains(c.ComponentType))
-        {
-            return false;
-        }
+    public static bool AppliesTo(DellComponent c, SystemInfo system) =>
+        AppliesTo(c, WindowsCatalogHelpers.IsWindows11(system), system.Architecture);
 
-        if (c.OperatingSystems.Count == 0)
-        {
-            return true;
-        }
+    /// <summary>
+    /// The same rule as <see cref="AppliesTo(DellComponent, SystemInfo)"/> for a chosen Windows generation
+    /// and architecture ("x64") instead of a running system.
+    /// </summary>
+    public static bool AppliesTo(DellComponent c, bool windows11, string architecture) =>
+        IsOfferedType(c) &&
+        (c.OperatingSystems.Count == 0 || Lists(c, false, architecture) || (windows11 && Lists(c, true, architecture)));
 
-        var isWindows11 = WindowsCatalogHelpers.IsWindows11(system);
-        return c.OperatingSystems.Any(os =>
+    /// <summary>True for drivers, BIOS and firmware, the component types offered.</summary>
+    public static bool IsOfferedType(DellComponent c) => OfferedTypes.Contains(c.ComponentType);
+
+    /// <summary>
+    /// True when the component's OS list names Windows 11 (or, when <paramref name="windows11"/> is false,
+    /// Windows 10) for <paramref name="architecture"/>. Components with no OS list name neither.
+    /// </summary>
+    public static bool Lists(DellComponent c, bool windows11, string architecture) =>
+        c.OperatingSystems.Any(os =>
             os.MajorVersion == "10" &&
-            string.Equals(os.Arch, system.Architecture, StringComparison.OrdinalIgnoreCase) &&
-            (isWindows11 || !IsWindows11Entry(os)));
-    }
+            string.Equals(os.Arch, architecture, StringComparison.OrdinalIgnoreCase) &&
+            IsWindows11Entry(os) == windows11);
 
     /// <summary>True when the component names one of the device's PCI or PnP IDs.</summary>
     public static bool Matches(DellComponent c, ParsedDevice device)
@@ -169,7 +221,7 @@ internal static class DellCatalog
         return false;
     }
 
-    public static DriverOffer ToOffer(DellComponent c, string instanceId, string sourceId, string sourceName)
+    public static DriverOffer ToOffer(DellComponent c, string? instanceId, string sourceId, string sourceName)
     {
         var url = new Uri("https://downloads.dell.com/" + c.Path.TrimStart('/'));
         var firmware = !string.Equals(c.ComponentType, "DRVR", StringComparison.OrdinalIgnoreCase);
@@ -245,6 +297,19 @@ internal static class DellCatalog
         var token = p.PnpId + p.ProductId;
         return tail.StartsWith(token, StringComparison.OrdinalIgnoreCase) && (tail.Length == token.Length || tail[token.Length] is '&' or '\\');
     }
+
+    private static DellModelCatalogRef? CatalogRef(XElement groupManifest)
+    {
+        var info = groupManifest.Elements().FirstOrDefault(e => e.Name.LocalName == "ManifestInformation");
+        var path = ((string?)info?.Attribute("path"))?.Trim();
+        return string.IsNullOrEmpty(path)
+            ? null
+            : new DellModelCatalogRef(path, Hash(info!, "SHA256"), Display(groupManifest)?.Trim());
+    }
+
+    private static bool StartsWithWord(string text, string word) =>
+        text.StartsWith(word, StringComparison.OrdinalIgnoreCase) &&
+        (text.Length == word.Length || !char.IsLetterOrDigit(text[word.Length]));
 
     private static XElement? Child(XElement? parent, string localName) =>
         parent?.Elements().FirstOrDefault(e => e.Name.LocalName == localName);

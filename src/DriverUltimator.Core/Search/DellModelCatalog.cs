@@ -1,0 +1,256 @@
+using DriverUltimator.Core.Abstractions;
+using DriverUltimator.Core.Models;
+using DriverUltimator.Core.Sources.Windows;
+using DriverUltimator.Core.Versioning;
+
+namespace DriverUltimator.Core.Search;
+
+/// <summary>
+/// Searches Dell's official catalog (the one Dell Command | Update uses) by model name or system ID.
+/// CatalogIndexPC lists one catalog per model; a model catalog holds every Dell Update Package Dell has
+/// published for it, old versions included, so only the newest version of each package is offered.
+/// </summary>
+public sealed class DellModelCatalog : IModelCatalog
+{
+    private const string Architecture = "x64";
+    private const string Windows11Id = "windows11";
+    private const string Windows10Id = "windows10";
+
+    private static readonly Uri IndexUrl = new("https://downloads.dell.com/catalog/CatalogIndexPC.cab");
+
+    private readonly IAppLog _log;
+    private readonly string _cacheDirectory;
+    private readonly CatalogCache _cache;
+    private readonly CabExtractor _cab;
+    private readonly SemaphoreSlim _indexGate = new(1, 1);
+    private readonly SemaphoreSlim _modelGate = new(1, 1);
+    private readonly Dictionary<string, IReadOnlyList<DellComponent>> _components = new(StringComparer.OrdinalIgnoreCase);
+    private volatile DellIndex? _index;
+
+    public DellModelCatalog(HttpClient http, IProcessRunner runner, IAppLog log, string cacheDirectory)
+    {
+        ArgumentNullException.ThrowIfNull(log);
+        _log = log;
+        _cacheDirectory = cacheDirectory;
+        _cache = new CatalogCache(http, cacheDirectory);
+        _cab = new CabExtractor(runner);
+    }
+
+    public string Id => "dell";
+
+    public string DisplayName => "Dell official catalog";
+
+    public async Task<IReadOnlyList<ModelMatch>> FindModelsAsync(string query, int limit, CancellationToken ct)
+    {
+        var index = await IndexAsync(ct).ConfigureAwait(false);
+        return ModelSearch.Find(index.Models, query, limit, Id, "Dell");
+    }
+
+    /// <summary>
+    /// "Windows 11" and/or "Windows 10", whichever the model's catalog names for 64-bit Intel/AMD. Dell
+    /// catalogs do not target a Windows build, so <see cref="CatalogOs.Build"/> is 0.
+    /// </summary>
+    public async Task<IReadOnlyList<CatalogOs>> GetOsOptionsAsync(ModelMatch model, CancellationToken ct)
+    {
+        var components = await ComponentsAsync(model, null, ct).ConfigureAwait(false);
+        var offered = components.Where(DellCatalog.IsOfferedType).ToList();
+        var options = new List<CatalogOs>();
+        if (offered.Any(c => DellCatalog.Lists(c, true, Architecture)))
+        {
+            options.Add(new CatalogOs(Windows11Id, "Windows 11", true, 0));
+        }
+
+        if (offered.Any(c => DellCatalog.Lists(c, false, Architecture)))
+        {
+            options.Add(new CatalogOs(Windows10Id, "Windows 10", false, 0));
+        }
+
+        return options;
+    }
+
+    /// <summary>
+    /// The newest version of every driver, BIOS and firmware package for the chosen Windows. A package is
+    /// identified by its type and name (each version has its own release ID). As on a scanned PC, Windows
+    /// 10 packages count on Windows 11, but within a package a version listed for Windows 11 is preferred.
+    /// </summary>
+    public async Task<IReadOnlyList<DriverOffer>> GetDriversAsync(ModelMatch model, CatalogOs os, IProgress<string>? status, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(os);
+        var windows11 = os.Id switch
+        {
+            Windows11Id => true,
+            Windows10Id => false,
+            _ => throw new ArgumentException($"\"{os.Id}\" is not a Dell catalog OS option.", nameof(os)),
+        };
+
+        var components = await ComponentsAsync(model, status, ct).ConfigureAwait(false);
+        var offers = components
+            .Where(c => DellCatalog.AppliesTo(c, windows11, Architecture))
+            .GroupBy(c => c.ComponentType + "\n" + c.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(g => Newest(windows11 ? PreferWindows11(g) : g))
+            .Select(c => DellCatalog.ToOffer(c, null, Id, DisplayName))
+            .OrderBy(o => o.Category, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(o => o.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        _log.Info($"dell: {offers.Count} packages for {model.Name} on {os.Display}.");
+        return offers;
+    }
+
+    /// <summary>The versions listed for Windows 11 (or with no OS list), or all of them when none is.</summary>
+    private static IEnumerable<DellComponent> PreferWindows11(IEnumerable<DellComponent> versions)
+    {
+        var list = versions.ToList();
+        var forWindows11 = list.Where(c => c.OperatingSystems.Count == 0 || DellCatalog.Lists(c, true, Architecture)).ToList();
+        return forWindows11.Count > 0 ? forWindows11 : list;
+    }
+
+    private static DellComponent Newest(IEnumerable<DellComponent> versions) =>
+        versions
+            .OrderByDescending(c => DriverVersion.ParseOrNull(c.VendorVersion), Comparer<DriverVersion?>.Create(WindowsCatalogHelpers.CompareVersions))
+            .ThenByDescending(c => c.ReleaseDate)
+            .First();
+
+    /// <summary>
+    /// The parsed catalog of <paramref name="model"/>, kept in memory so listing OS options and then drivers
+    /// reads the multi-megabyte file once.
+    /// </summary>
+    private async Task<IReadOnlyList<DellComponent>> ComponentsAsync(ModelMatch model, IProgress<string>? status, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        if (!string.Equals(model.CatalogId, Id, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"The model {model.Name} comes from the \"{model.CatalogId}\" catalog, not Dell's.", nameof(model));
+        }
+
+        var index = await IndexAsync(ct).ConfigureAwait(false);
+        if (!index.Catalogs.TryGetValue(model.Key, out var catalog))
+        {
+            throw new ArgumentException($"Dell's catalog index has no entry for system ID {model.Key}.", nameof(model));
+        }
+
+        await _modelGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_components.TryGetValue(catalog.Path, out var cached))
+            {
+                return cached;
+            }
+
+            var url = new Uri("https://downloads.dell.com/" + catalog.Path.TrimStart('/'));
+            _log.Info($"dell: using {url} for {model.Name} ({model.Key})");
+            status?.Report($"Downloading the Dell catalog for {model.Name}");
+            var xmlPath = await DownloadAndExtractAsync(url, "dell/" + WindowsHttp.FileNameOf(url), catalog.Sha256, ct).ConfigureAwait(false);
+            var components = new List<DellComponent>();
+            var stream = File.OpenRead(xmlPath);
+            await using (stream.ConfigureAwait(false))
+            {
+                await foreach (var element in DellCatalog.StreamElementsAsync(stream, "SoftwareComponent", ct).ConfigureAwait(false))
+                {
+                    if (DellCatalog.ParseComponent(element) is { } component)
+                    {
+                        components.Add(component);
+                    }
+                }
+            }
+
+            _components[catalog.Path] = components;
+            return components;
+        }
+        finally
+        {
+            _modelGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// The parsed catalog index, loaded once per instance. Concurrent first calls share one load; a load
+    /// that fails or is cancelled is not kept, so the next call tries again.
+    /// </summary>
+    private async Task<DellIndex> IndexAsync(CancellationToken ct)
+    {
+        if (_index is { } loaded)
+        {
+            return loaded;
+        }
+
+        await _indexGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_index is null)
+            {
+                var xmlPath = await DownloadAndExtractAsync(IndexUrl, "dell/CatalogIndexPC.cab", null, ct).ConfigureAwait(false);
+                var entries = new List<DellIndexEntry>();
+                var stream = File.OpenRead(xmlPath);
+                await using (stream.ConfigureAwait(false))
+                {
+                    await foreach (var group in DellCatalog.StreamElementsAsync(stream, "GroupManifest", ct).ConfigureAwait(false))
+                    {
+                        if (DellCatalog.ParseIndexEntry(group) is { } entry)
+                        {
+                            entries.Add(entry);
+                        }
+                    }
+                }
+
+                _index = DellIndex.Build(entries);
+                _log.Info($"dell: the catalog index names {_index.Models.Count} model catalogs.");
+            }
+
+            return _index;
+        }
+        finally
+        {
+            _indexGate.Release();
+        }
+    }
+
+    private async Task<string> DownloadAndExtractAsync(Uri url, string cacheKey, string? sha256, CancellationToken ct)
+    {
+        var cabPath = await _cache.GetFileAsync(url, cacheKey, ct, sha256).ConfigureAwait(false);
+
+        // A folder of its own, because the scan's Dell source empties its extraction folder before each use.
+        var outDir = Path.Combine(_cacheDirectory, "dell", "search", Path.GetFileNameWithoutExtension(cabPath));
+        return await _cab.ExtractSingleFileAsync(cabPath, outDir, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The index reduced to what the search needs: one model per catalog, keyed by its first system ID, and
+    /// the catalog behind every system ID. The vendor and brand words ("Dell", "XPS Notebook") also match.
+    /// </summary>
+    private sealed class DellIndex
+    {
+        private DellIndex(IReadOnlyList<ModelEntry> models, IReadOnlyDictionary<string, DellModelCatalogRef> catalogs)
+        {
+            Models = models;
+            Catalogs = catalogs;
+        }
+
+        public IReadOnlyList<ModelEntry> Models { get; }
+
+        public IReadOnlyDictionary<string, DellModelCatalogRef> Catalogs { get; }
+
+        public static DellIndex Build(IEnumerable<DellIndexEntry> entries)
+        {
+            var models = new List<ModelEntry>();
+            var catalogs = new Dictionary<string, DellModelCatalogRef>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in entries)
+            {
+                var systemIds = entry.Models.Select(m => m.SystemId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (systemIds.Any(catalogs.ContainsKey))
+                {
+                    continue;
+                }
+
+                var names = entry.Models.SelectMany(DellCatalog.ModelNames).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var extraWords = entry.Models.Select(m => m.Brand).Append("Dell");
+                models.Add(new ModelEntry(systemIds[0], [.. names, .. systemIds.Skip(1)], extraWords));
+                foreach (var systemId in systemIds)
+                {
+                    catalogs[systemId] = entry.Catalog;
+                }
+            }
+
+            return new DellIndex(models, catalogs);
+        }
+    }
+}
