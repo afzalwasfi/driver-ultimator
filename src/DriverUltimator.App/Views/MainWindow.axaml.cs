@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using DriverUltimator.App.ViewModels;
 
@@ -27,6 +28,20 @@ public partial class MainWindow : Window
             }
         };
         viewModel.RequestClose += Close;
+        if (viewModel.Find is { } find)
+        {
+            find.OpenUrl = viewModel.OpenUrl;
+            find.PickFolder = async () =>
+            {
+                var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                {
+                    Title = "Choose where to save drivers",
+                    AllowMultiple = false,
+                });
+                return picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
+            };
+            Closing += (_, _) => find.CancelAll();
+        }
 
         // Remember how the user last drove the app, so focus moved for them only shows a ring for keyboard use.
         AddHandler(KeyDownEvent, (_, _) => _lastInputWasKeyboard = true, RoutingStrategies.Tunnel);
@@ -39,6 +54,11 @@ public partial class MainWindow : Window
                 // Move focus into the pane once its 160 ms slide-in has finished.
                 var method = _lastInputWasKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer;
                 DispatcherTimer.RunOnce(() => this.FindControl<Button>("CloseSettingsButton")?.Focus(method), TimeSpan.FromMilliseconds(200));
+            }
+            else if (e.PropertyName == nameof(MainViewModel.IsFindOpen) && viewModel.IsFindOpen)
+            {
+                var method = _lastInputWasKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer;
+                Dispatcher.UIThread.Post(() => this.FindControl<FindView>("FindPage")?.FocusSearch(method), DispatcherPriority.Loaded);
             }
         };
     }

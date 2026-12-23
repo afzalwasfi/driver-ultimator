@@ -74,4 +74,7 @@
   <StreamGeometry x:Key="IconClose">M7,7 L17,17 M17,7 L7,17</StreamGeometry>
   <StreamGeometry x:Key="IconOpen">M13.5,4.5 L19.5,4.5 L19.5,10.5 M19.5,4.5 L11.5,12.5 M17.5,14 L17.5,19.5 L4.5,19.5 L4.5,6.5 L10,6.5</StreamGeometry>
   <StreamGeometry x:Key="IconSourceWarning">M12,4 L21,19.5 L3,19.5 Z M12,10 L12,14 M12,16.8 L12,17</StreamGeometry>
+  <StreamGeometry x:Key="IconSearch">M10.5,4 A6.5,6.5 0 1 1 10.49,4 Z M15.3,15.3 L20,20</StreamGeometry>
+  <StreamGeometry x:Key="IconChevronLeft">M14,7 L9,12 L14,17</StreamGeometry>
+  <StreamGeometry x:Key="IconFolder">M3.5,6.5 L3.5,18.5 L20.5,18.5 L20.5,8.5 L11.5,8.5 L9.5,5.5 L3.5,5.5 Z</StreamGeometry>
 </ResourceDictionary>

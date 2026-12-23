@@ -85,6 +85,36 @@
       </Style>
     </ControlTheme>
 
+    <!-- Page tab in the header: muted until current, then ink with an accent rule under it. -->
+    <ControlTheme x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
+      <Setter Property="Padding" Value="12,4" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <ContentPresenter x:Name="PART_ContentPresenter"
+                              Background="{TemplateBinding Background}"
+                              CornerRadius="{TemplateBinding CornerRadius}"
+                              Padding="{TemplateBinding Padding}"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+            <Border x:Name="PART_Indicator" Height="2" CornerRadius="1" Margin="12,0" VerticalAlignment="Bottom"
+                    Background="{DynamicResource AccentBrush}" IsVisible="False" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^ /template/ ContentPresenter TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource MutedInkBrush}" />
+      </Style>
+      <Style Selector="^.current /template/ ContentPresenter TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource InkBrush}" />
+      </Style>
+      <Style Selector="^.current /template/ Border#PART_Indicator">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+    </ControlTheme>
+
     <ControlTheme x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
       <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
       <Setter Property="Padding" Value="0" />

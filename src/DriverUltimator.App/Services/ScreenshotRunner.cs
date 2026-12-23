@@ -130,6 +130,32 @@ internal static class ScreenshotRunner
                 await vm.ScanAsync();
                 await vm.InstallAsync();
                 break;
+            case ScreenshotState.FindStart or ScreenshotState.Find or ScreenshotState.FindDevices
+                or ScreenshotState.FindModel or ScreenshotState.FindSaved when vm.Find is { } find:
+                vm.ShowFindCommand.Execute(null);
+                await find.EnsureThisPcAsync();
+                switch (state)
+                {
+                    case ScreenshotState.Find:
+                        find.Query = "EliteBook";
+                        await find.SearchAsync(find.Query);
+                        break;
+                    case ScreenshotState.FindDevices:
+                        find.Query = "Intel AX201";
+                        await find.SearchAsync(find.Query);
+                        break;
+                    case ScreenshotState.FindModel:
+                        await find.SearchThisPcCommand.ExecuteAsync(null);
+                        break;
+                    case ScreenshotState.FindSaved:
+                        await find.SearchThisPcCommand.ExecuteAsync(null);
+                        await find.DownloadCommand.ExecuteAsync(null);
+                        break;
+                    default:
+                        break;
+                }
+
+                break;
             default:
                 await vm.ScanAsync();
                 break;

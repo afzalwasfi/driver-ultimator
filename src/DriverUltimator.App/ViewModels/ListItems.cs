@@ -36,9 +36,11 @@ public sealed partial class GroupHeaderViewModel(string title, int count, bool c
 /// <summary>One quiet line per driver source at the foot of the list.</summary>
 public sealed record SourceLine(string Text, bool Failed);
 
-public sealed class SourcesFooterViewModel(IReadOnlyList<SourceLine> lines)
+public sealed class SourcesFooterViewModel(IReadOnlyList<SourceLine> lines, string title = "Sources checked")
 {
     public IReadOnlyList<SourceLine> Lines { get; } = lines;
+
+    public string Title { get; } = title;
 }
 
 /// <summary>One device (or standalone update) in the results, and later in the install list.</summary>

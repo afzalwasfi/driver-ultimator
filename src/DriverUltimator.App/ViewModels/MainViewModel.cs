@@ -71,6 +71,52 @@ public sealed partial class MainViewModel : ObservableObject
             ShowReady();
             UpdateElevationBanner();
             MachineText = isDemo ? "Sample PC (demo mode)" : services.PlatformName;
+            if (services.Finder is { IsAvailable: true } finder)
+            {
+                Find = new FindViewModel(services, finder, log, isDemo, () => IsBusy);
+            }
+        }
+    }
+
+    // ----- Pages: This PC and Find drivers -----
+
+    /// <summary>Search by model or device. Null where search isn't offered (Linux).</summary>
+    public FindViewModel? Find { get; }
+
+    public bool ShowFindButton => Find is not null;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowHome), nameof(ShowElevationBannerHere))]
+    public partial bool IsFindOpen { get; set; }
+
+    public bool ShowHome => !IsFindOpen;
+
+    [RelayCommand]
+    private void ShowFind()
+    {
+        if (Find is null)
+        {
+            return;
+        }
+
+        IsFindOpen = true;
+        _ = Find.EnsureThisPcAsync();
+    }
+
+    [RelayCommand]
+    private void ShowThisPc() => IsFindOpen = false;
+
+    /// <summary>Esc: closes settings, else leaves Find drivers.</summary>
+    [RelayCommand]
+    private void CloseOverlay()
+    {
+        if (IsSettingsOpen)
+        {
+            IsSettingsOpen = false;
+        }
+        else if (IsFindOpen)
+        {
+            IsFindOpen = false;
         }
     }
 
@@ -146,7 +192,11 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _elevationNeeded;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowElevationBannerHere))]
     public partial bool ShowElevationBanner { get; set; }
+
+    /// <summary>Downloading found drivers needs no rights, so the banner stays on This PC.</summary>
+    public bool ShowElevationBannerHere => ShowElevationBanner && !IsFindOpen;
 
     [ObservableProperty]
     public partial string ElevationText { get; set; } = string.Empty;
@@ -366,7 +416,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void ScanShortcut()
     {
-        if (Phase is AppPhase.Ready or AppPhase.Results or AppPhase.Done)
+        if (!IsFindOpen && Phase is AppPhase.Ready or AppPhase.Results or AppPhase.Done)
         {
             _ = ScanAsync();
         }
@@ -375,7 +425,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void InstallShortcut()
     {
-        if (Phase == AppPhase.Results && SelectedRows().Any())
+        if (!IsFindOpen && Phase == AppPhase.Results && SelectedRows().Any())
         {
             _ = InstallAsync();
         }
@@ -735,6 +785,12 @@ public sealed partial class MainViewModel : ObservableObject
         var rows = SelectedRows().ToList();
         if (rows.Count == 0)
         {
+            return;
+        }
+
+        if (Find?.IsSaving == true)
+        {
+            ShowError("Drivers are still downloading in Find drivers", "Install when they have finished, or stop them there.");
             return;
         }
 

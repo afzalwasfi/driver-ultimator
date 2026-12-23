@@ -1,0 +1,206 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:DriverUltimator.App.Controls"
+             xmlns:vm="using:DriverUltimator.App.ViewModels"
+             xmlns:s="using:DriverUltimator.Core.Search"
+             x:Class="DriverUltimator.App.Views.FindView"
+             x:DataType="vm:FindViewModel">
+
+  <UserControl.DataTemplates>
+    <!-- A PC model: the whole row opens its driver list -->
+    <DataTemplate DataType="vm:ModelResultViewModel">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+        <Button Theme="{StaticResource SubtleButton}" CornerRadius="0" Padding="16,12" HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch" Command="{Binding OpenCommand}"
+                AutomationProperties.Name="{Binding AccessibleName}">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <StackPanel Spacing="4" Margin="36,0,24,0">
+              <TextBlock Classes="strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="caption muted" Text="{Binding Detail}" />
+              <TextBlock Classes="caption muted" Text="{Binding AliasText}" IsVisible="{Binding HasAliases}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,16,0"
+                        IsVisible="{Binding IsThisPc}">
+              <c:StatusIcon Tone="UpToDate" Width="16" Height="16" AutomationProperties.Name="This PC" />
+              <TextBlock Classes="caption strong" Text="This PC" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+              <TextBlock Classes="caption muted" Text="Show drivers" VerticalAlignment="Center" />
+              <c:IconView Data="{StaticResource IconChevronRight}" Foreground="{DynamicResource MutedInkBrush}" />
+            </StackPanel>
+          </Grid>
+        </Button>
+      </Border>
+    </DataTemplate>
+
+    <!-- A driver package that can be saved -->
+    <DataTemplate DataType="vm:FoundDriverViewModel">
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="16,12">
+        <Grid ColumnDefinitions="36,*,200,136">
+          <CheckBox VerticalAlignment="Top" MinWidth="0" Padding="0" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}"
+                    AutomationProperties.Name="{Binding SelectName}" />
+
+          <StackPanel Grid.Column="1" Spacing="4" Margin="0,0,24,0">
+            <TextBlock Classes="strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <c:StatusIcon Tone="{Binding Tone}" Width="16" Height="16" VerticalAlignment="Center" IsVisible="{Binding HasStatus}"
+                            AutomationProperties.Name="{Binding StatusText}" />
+              <TextBlock Classes="caption strong" Text="{Binding StatusText}" VerticalAlignment="Center" IsVisible="{Binding HasStatus}"
+                         Margin="0,0,6,0" />
+              <TextBlock Classes="caption muted" Text="{Binding Category}" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Classes="caption muted" Text="{Binding ResultDetail}" IsVisible="{Binding HasResultDetail}" TextWrapping="Wrap" />
+            <TextBlock Classes="caption muted" Text="{Binding Description}" IsVisible="{Binding HasDescription}" TextWrapping="Wrap"
+                       MaxWidth="640" HorizontalAlignment="Left" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="2" Spacing="4" Margin="0,0,16,0">
+            <TextBlock Classes="strong figures" Text="{Binding Version}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Version}" />
+            <TextBlock Classes="caption muted" Text="{Binding ReleaseText}" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="3" Spacing="4">
+            <TextBlock Classes="figures" Text="{Binding SizeText}" />
+            <Border IsVisible="{Binding ShowProgress}" Margin="0,8,0,0" Height="4" CornerRadius="2"
+                    Background="{DynamicResource LineBrush}" ClipToBounds="True">
+              <ProgressBar IsIndeterminate="{Binding ProgressIndeterminate}" Background="Transparent"
+                           Minimum="0" Maximum="1" Value="{Binding Fraction}" MinWidth="0" MinHeight="4" Height="4"
+                           AutomationProperties.Name="{Binding StatusText}" />
+            </Border>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <!-- A plain line: nothing matched, a catalog failed, or a reminder -->
+    <DataTemplate DataType="vm:FindNote">
+      <Grid ColumnDefinitions="Auto,*" Margin="16,16,16,12">
+        <c:IconView Data="{StaticResource IconSourceWarning}" Foreground="{DynamicResource UpdateBrush}" VerticalAlignment="Top"
+                    Margin="0,2,8,0" IsVisible="{Binding IsWarning}" AutomationProperties.Name="Warning" />
+        <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="720" HorizontalAlignment="Left" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid RowDefinitions="Auto,Auto,*">
+
+    <!-- Search -->
+    <Grid Grid.Row="0" Margin="32,24,32,0" ColumnDefinitions="Auto,Auto,*">
+      <TextBox x:Name="QueryBox" Width="440" MinHeight="40" VerticalContentAlignment="Center"
+               Text="{Binding Query}" PlaceholderText="PC model, model number, device or hardware ID"
+               AutomationProperties.Name="Search for a PC model or a device">
+        <TextBox.InnerLeftContent>
+          <c:IconView Data="{StaticResource IconSearch}" Foreground="{DynamicResource MutedInkBrush}" Margin="12,0,0,0" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <Button Grid.Column="1" Classes="hero" Classes.accent="{Binding SearchIsPrimary}" Content="Search" Margin="8,0,0,0"
+              Command="{Binding SearchCommand}" />
+      <Button Grid.Column="2" Theme="{StaticResource LinkButton}" Margin="24,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left"
+              IsVisible="{Binding HasThisPc}" Command="{Binding SearchThisPcCommand}">
+        <TextBlock Text="{Binding ThisPcLinkText}" Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" />
+      </Button>
+    </Grid>
+
+    <!-- Hero: what is shown, and the one primary action -->
+    <Grid Grid.Row="1" Margin="32,24,32,24" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+      <StackPanel Spacing="8" MaxWidth="720" HorizontalAlignment="Left">
+        <Button Theme="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="-2,0,0,0"
+                IsVisible="{Binding IsModelStage}" Command="{Binding BackToResultsCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <c:IconView Data="{StaticResource IconChevronLeft}" Foreground="{DynamicResource AccentBrush}" />
+            <TextBlock Text="All results" Foreground="{DynamicResource AccentBrush}" />
+          </StackPanel>
+        </Button>
+        <TextBlock Classes="display" Text="{Binding Headline}" TextWrapping="Wrap" />
+        <TextBlock Classes="lead muted" Text="{Binding Support}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0" IsVisible="{Binding HasOsOptions}">
+          <TextBlock Text="Windows version" VerticalAlignment="Center" />
+          <ComboBox ItemsSource="{Binding OsOptions}" SelectedItem="{Binding SelectedOs}" MinWidth="280"
+                    IsEnabled="{Binding !IsSaving}" AutomationProperties.Name="Windows version">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="s:CatalogOs">
+                <TextBlock Text="{Binding Display}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+      </StackPanel>
+
+      <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Bottom" Margin="24,0,0,4" IsVisible="{Binding HasDrivers}">
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Classes="hero" Content="Change folder" Command="{Binding ChangeFolderCommand}" IsEnabled="{Binding CanChangeFolder}" />
+          <Button Classes="hero" Classes.accent="{Binding !SearchIsPrimary}" Content="{Binding ActionText}" MinWidth="168"
+                  Command="{Binding DownloadCommand}" />
+        </StackPanel>
+        <TextBlock Classes="caption muted" Text="{Binding SaveFolderDisplay}" HorizontalAlignment="Right" MaxWidth="440"
+                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SaveFolder}" />
+        <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Right" IsEnabled="{Binding CanChangeFolder}">
+          <Button Theme="{StaticResource LinkButton}" Command="{Binding SelectAllDriversCommand}">
+            <TextBlock Classes="caption" Text="Select all drivers" Foreground="{DynamicResource AccentBrush}" />
+          </Button>
+          <Button Theme="{StaticResource LinkButton}" Command="{Binding ClearSelectionCommand}">
+            <TextBlock Classes="caption" Text="Clear selection" Foreground="{DynamicResource AccentBrush}" />
+          </Button>
+        </StackPanel>
+      </StackPanel>
+
+      <!-- While loading: the live step. Afterwards: what the download did. -->
+      <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="12" Margin="0,16,0,0" IsVisible="{Binding IsWorking}">
+        <Border Width="160" Height="4" CornerRadius="2" Background="{DynamicResource LineBrush}" ClipToBounds="True" VerticalAlignment="Center">
+          <ProgressBar IsIndeterminate="True" Background="Transparent" MinWidth="0" MinHeight="4" Height="4"
+                       AutomationProperties.Name="{Binding StatusText}" />
+        </Border>
+        <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+      <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto" Margin="0,16,0,0" IsVisible="{Binding ShowSaveSummary}">
+        <c:IconView Data="{StaticResource IconSourceWarning}" Foreground="{DynamicResource UpdateBrush}" VerticalAlignment="Top"
+                    Margin="0,2,8,0" IsVisible="{Binding SaveSummaryIsWarning}" AutomationProperties.Name="Warning" />
+        <TextBlock Grid.Column="1" Text="{Binding SaveSummary}" TextWrapping="Wrap" VerticalAlignment="Center"
+                   AutomationProperties.LiveSetting="Polite" />
+        <Button Grid.Column="2" Content="Open folder" Margin="16,0,0,0" VerticalAlignment="Center"
+                IsVisible="{Binding CanOpenFolder}" Command="{Binding OpenFolderCommand}" />
+      </Grid>
+    </Grid>
+
+    <!-- Results: one panel, hairline rows, like the scan results -->
+    <Border Grid.Row="2" Margin="32,0,32,24" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="1" CornerRadius="{StaticResource SurfaceRadius}" ClipToBounds="True" VerticalAlignment="Top"
+            IsVisible="{Binding ShowList}">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,0,8">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <VirtualizingStackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+
+    <!-- Before the first search: what to type, and where to find it -->
+    <Border Grid.Row="2" Margin="32,0,32,24" Padding="24" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="1" CornerRadius="{StaticResource SurfaceRadius}" VerticalAlignment="Top" IsVisible="{Binding ShowIntro}">
+      <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
+        <TextBlock Classes="subtitle" Text="Try a search" />
+        <ItemsControl ItemsSource="{Binding Examples}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Button Content="{Binding}" CommandParameter="{Binding}"
+                      Command="{Binding $parent[UserControl].((vm:FindViewModel)DataContext).SearchExampleCommand}"
+                      AutomationProperties.Name="{Binding StringFormat='Search for {0}'}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock TextWrapping="Wrap"
+                   Text="Model search covers HP, Dell and Lenovo PCs. Device search covers the drivers Microsoft publishes for every maker, and also takes hardware IDs." />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="A laptop's model and number are on the sticker underneath, and in Windows under Settings > System > About. A device's hardware ID is in Device Manager: open the device, then Details, then Hardware Ids." />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

@@ -18,6 +18,21 @@ public enum ScreenshotState
 
     /// <summary>Records the whole flow (scan, results, install, done) as timed frames into the --screenshot folder.</summary>
     Tour,
+
+    /// <summary>Find drivers before any search.</summary>
+    FindStart,
+
+    /// <summary>Find drivers: models matching a name.</summary>
+    Find,
+
+    /// <summary>Find drivers: device drivers matching a device name.</summary>
+    FindDevices,
+
+    /// <summary>Find drivers: this PC's model and its drivers.</summary>
+    FindModel,
+
+    /// <summary>Find drivers: this PC's drivers after saving them.</summary>
+    FindSaved,
 }
 
 /// <summary>Command-line flags. Unknown arguments are ignored so an elevated relaunch can pass its own.</summary>
@@ -86,6 +101,11 @@ public sealed record AppOptions
                             "stopped" => ScreenshotState.Stopped,
                             "full" => ScreenshotState.Full,
                             "tour" => ScreenshotState.Tour,
+                            "find-start" => ScreenshotState.FindStart,
+                            "find" => ScreenshotState.Find,
+                            "find-devices" => ScreenshotState.FindDevices,
+                            "find-model" => ScreenshotState.FindModel,
+                            "find-saved" => ScreenshotState.FindSaved,
                             _ => ScreenshotState.Results,
                         },
                     };

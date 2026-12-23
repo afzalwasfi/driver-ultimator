@@ -110,7 +110,8 @@ public sealed class InstallCoordinator(
         ?? offer.Install.Url?.AbsoluteUri
         ?? $"{offer.SourceId}|{offer.Title}|{offer.Version}";
 
-    private static bool RequiresSignature(string file)
+    /// <summary>Executables, cabinets and installer packages must carry a valid signature from the expected signer.</summary>
+    internal static bool RequiresSignature(string file)
     {
         var ext = Path.GetExtension(file);
         return ext.Equals(".exe", StringComparison.OrdinalIgnoreCase)
