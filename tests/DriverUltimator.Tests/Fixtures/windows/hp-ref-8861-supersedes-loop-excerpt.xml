@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ImagePal>
+  <SystemInfo>
+    <System>
+      <SystemID>8861</SystemID>
+    </System>
+  </SystemInfo>
+  <Devices>
+    <Device>
+      <DeviceId>USB\VID_0E8D&amp;PID_1EDE&amp;MI_00</DeviceId>
+      <FriendlyName>MediaTek Bluetooth Adapter</FriendlyName>
+      <DriverVersion>1.1044.0.556</DriverVersion>
+      <DriverDate>09/17/2025</DriverDate>
+      <Solutions>
+        <UpdateInfo IdRef="sp165553" />
+      </Solutions>
+    </Device>
+  </Devices>
+  <Solutions>
+    <UpdateInfo Supersedes="sp162877" ColId="COL125997,COL126429,COL127948" ItemId="cp-353659-1,ob-354188-1,vc-355880-1">
+      <Id>sp165553</Id>
+      <Name>Mediatek Bluetooth Driver</Name>
+      <Category>Driver - Network</Category>
+      <Version>2.22.0.86</Version>
+      <Vendor>Mediatek</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>HPUP.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp165501-166000/sp165553.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp165501-166000/sp165553.html</ReleaseNotesUrl>
+      <SHA256>DE6BAFC0D9748F656BF5A143C372A2FADF222E2867C8907AD5F4C1A8B228DF4E</SHA256>
+      <Size>7520832</Size>
+      <DateReleased>2025-10-28</DateReleased>
+      <SupportedOS>W11, W11_23H2, W11_24H2</SupportedOS>
+    </UpdateInfo>
+  </Solutions>
+  <Solutions-Superseded>
+    <UpdateInfo Supersedes="sp165553" ColId="COL125997,COL126429,COL127948" ItemId="cp-353722-1,ob-351462-1,vc-353356-1">
+      <Id>sp162877</Id>
+      <Name>Mediatek Bluetooth Driver</Name>
+      <Category>Driver - Network</Category>
+      <Version>2.22.0.83</Version>
+      <Vendor>Mediatek</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>HPUP.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp162501-163000/sp162877.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp162501-163000/sp162877.html</ReleaseNotesUrl>
+      <SHA256>93A51D0373A00459199A7204E0C044DC0621978D4022F1AE97C7F3BE4D65B62A</SHA256>
+      <Size>7450880</Size>
+      <DateReleased>2025-08-22</DateReleased>
+      <SupportedOS>W11, W11_23H2, W11_24H2</SupportedOS>
+    </UpdateInfo>
+  </Solutions-Superseded>
+</ImagePal>

@@ -132,7 +132,7 @@ public class HpModelCatalogTests
 
         var offers = await catalog.GetDriversAsync(model, windows10, new ListProgress(status), Ct);
 
-        Assert.Equal(11, offers.Count);
+        Assert.Equal(10, offers.Count);
         Assert.Contains(http.Requests, r => r.RequestUri!.AbsoluteUri == Reference83b2Url);
         Assert.Contains("Downloading the HP catalog for HP EliteBook 840 G5 Notebook PC", status);
         Assert.All(offers, o =>
@@ -195,11 +195,30 @@ public class HpReferenceCatalogAllOffersTests
     [Fact]
     public void Live_softpaqs_sharing_a_name_are_kept_as_separate_packages()
     {
+        // Four live "HP Pointing Device Driver" SoftPaqs; sp88383 is left out because live sp91849 supersedes it.
         var pointing = Offers.Where(o => o.Title == "HP Pointing Device Driver").ToList();
 
-        Assert.Equal(4, pointing.Count);
-        Assert.Equal(4, pointing.Select(o => o.Download!.Url).Distinct().Count());
+        Assert.Equal(3, pointing.Count);
+        Assert.Equal(3, pointing.Select(o => o.Download!.Url).Distinct().Count());
+        Assert.DoesNotContain(pointing, o => o.Download!.FileName == "sp88383.exe");
         Assert.Equal(2, Offers.Count(o => o.Title == "Intel Solid State Drive (SSD) Firmware Update"));
+    }
+
+    [Fact]
+    public void Softpaqs_replaced_by_a_live_softpaq_are_left_out_unless_they_alone_serve_some_hardware()
+    {
+        // Real 83B2 Windows 10 22H2 chains, the bracketed SoftPaqs being in Solutions-Superseded:
+        // sp86721 > (sp90264) > sp88383 > sp91849 > (sp94796) > sp113523, and sp95765 > (sp99536) > (sp105587) > sp153178.
+        // sp91849 is still the SoftPaq HP lists for the older Synaptics touchpads (ACPI\SYN3069).
+        var catalog = HpReferenceCatalog.Parse(XDocument.Parse(Fixture.Read("search", "hp-ref-83b2-10.0.22h2-supersedence.xml")));
+
+        var offers = catalog.AllOffers("hp", "HP official catalog");
+
+        Assert.Equal(["sp86721", "sp88383", "sp95765"], catalog.Retired.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["sp113523.exe", "sp91849.exe"],
+            offers.Where(o => o.Title == "HP Pointing Device Driver").Select(o => o.Download!.FileName));
+        Assert.Equal("sp153178.exe", offers.Single(o => o.Title == "HP Universal Camera Driver").Download!.FileName);
     }
 
     [Fact]

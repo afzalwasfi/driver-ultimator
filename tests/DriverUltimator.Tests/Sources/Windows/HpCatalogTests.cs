@@ -160,6 +160,57 @@ public class HpReferenceCatalogTests
         Assert.False(offers.Single(o => o.Title == "ELAN Fingerprint Sensor Driver").IsFirmware);
     }
 
+    [Fact]
+    public void A_replaced_softpaq_still_serves_hardware_its_replacement_does_not_list()
+    {
+        // 83B2: sp113523 replaces sp91849, but HP still points the older Synaptics touchpads at sp91849.
+        var catalog = HpReferenceCatalog.Parse(XDocument.Parse(Fixture.Read("search", "hp-ref-83b2-10.0.22h2-supersedence.xml")));
+        var older = TestSystems.Device("older", @"ACPI\SYN3069", @"*SYN3069");
+        var newer = TestSystems.Device("newer", @"ACPI\SYN3071", @"*SYN3071");
+
+        var offers = catalog.BuildOffers([older, newer], "hp", "HP");
+
+        Assert.Equal("sp91849.exe", offers.Single(o => o.DeviceInstanceId == "older").Download!.FileName);
+        Assert.Equal("sp113523.exe", offers.Single(o => o.DeviceInstanceId == "newer").Download!.FileName);
+    }
+
+    [Fact]
+    public void A_device_matching_a_softpaq_and_its_replacement_gets_only_the_replacement()
+    {
+        // The Supersedes attribute can name several SoftPaqs ("sp160309,sp157181" on 8de5).
+        var doc = XDocument.Parse("""
+            <ImagePal>
+              <Devices>
+                <Device><DeviceId>PCI\VEN_8086&amp;DEV_24FD&amp;SUBSYS_11108086</DeviceId><DriverVersion>20.0.0.1</DriverVersion>
+                  <Solutions><UpdateInfo IdRef="spOld" /></Solutions></Device>
+                <Device><DeviceId>PCI\VEN_8086&amp;DEV_24FD&amp;SUBSYS_22208086</DeviceId><DriverVersion>19.0.0.1</DriverVersion>
+                  <Solutions><UpdateInfo IdRef="spNew" /></Solutions></Device>
+              </Devices>
+              <Solutions>
+                <UpdateInfo><Id>spOld</Id><Name>Old</Name><Category>Driver - Network</Category><Version>1</Version><Url>ftp.hp.com/a.exe</Url></UpdateInfo>
+                <UpdateInfo Supersedes="spOther, spOld"><Id>spNew</Id><Name>New</Name><Category>Driver - Network</Category><Version>2</Version><Url>ftp.hp.com/b.exe</Url></UpdateInfo>
+              </Solutions>
+            </ImagePal>
+            """);
+        var catalog = HpReferenceCatalog.Parse(doc);
+        var wifi = TestSystems.Device("wifi", @"PCI\VEN_8086&DEV_24FD&SUBSYS_00108086&REV_78");
+
+        Assert.Equal("New", Assert.Single(catalog.BuildOffers([wifi], "hp", "HP")).Title);
+        Assert.DoesNotContain("spOld", catalog.Retired);
+    }
+
+    [Fact]
+    public void A_supersedes_loop_does_not_hide_the_live_softpaq()
+    {
+        // 8861 Windows 11 25H2: live sp165553 supersedes sp162877, and sp162877 names sp165553 back.
+        var catalog = HpReferenceCatalog.Parse(XDocument.Parse(Fixture.Read("windows", "hp-ref-8861-supersedes-loop-excerpt.xml")));
+        var bluetooth = TestSystems.Device("bt", @"USB\VID_0E8D&PID_1EDE&REV_0100&MI_00", @"USB\VID_0E8D&PID_1EDE&MI_00");
+
+        Assert.Empty(catalog.Successors);
+        Assert.Equal("Mediatek Bluetooth Driver", Assert.Single(catalog.BuildOffers([bluetooth], "hp", "HP")).Title);
+        Assert.Single(catalog.AllOffers("hp", "HP"));
+    }
+
     [Theory]
     [InlineData("Driver - Graphics", "Graphics")]
     [InlineData("Driver - Keyboard, Mouse and Input Devices", "Keyboard, Mouse and Input Devices")]

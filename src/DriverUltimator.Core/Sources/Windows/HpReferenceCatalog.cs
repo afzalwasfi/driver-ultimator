@@ -32,15 +32,37 @@ internal sealed record HpCatalogDevice(string DeviceId, HardwareId? Parsed, stri
 /// </summary>
 internal sealed class HpReferenceCatalog
 {
-    private HpReferenceCatalog(IReadOnlyList<HpCatalogDevice> devices, IReadOnlyDictionary<string, HpSolution> solutions)
+    private static readonly char[] IdSeparators = [',', ';', ' '];
+
+    private HpReferenceCatalog(
+        IReadOnlyList<HpCatalogDevice> devices,
+        IReadOnlyDictionary<string, HpSolution> solutions,
+        IReadOnlyDictionary<string, IReadOnlySet<string>> successors,
+        IReadOnlySet<string> retired)
     {
         Devices = devices;
         Solutions = solutions;
+        Successors = successors;
+        Retired = retired;
     }
 
     public IReadOnlyList<HpCatalogDevice> Devices { get; }
 
     public IReadOnlyDictionary<string, HpSolution> Solutions { get; }
+
+    /// <summary>
+    /// For each live SoftPaq that HP has replaced, the live SoftPaqs that replace it. HP keeps some replaced
+    /// SoftPaqs in the live list (on 83B2, sp88383 next to sp91849, which names it in its Supersedes attribute),
+    /// and the chain often runs through the Solutions-Superseded list.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlySet<string>> Successors { get; }
+
+    /// <summary>
+    /// Live SoftPaqs that are replaced and serve no catalog device line their replacements do not also serve.
+    /// A replaced SoftPaq that is still the only one for some hardware (on 83B2, sp91849 for the older
+    /// Synaptics touchpads) is kept.
+    /// </summary>
+    public IReadOnlySet<string> Retired { get; }
 
     public static HpReferenceCatalog Parse(XDocument doc)
     {
@@ -86,7 +108,82 @@ internal sealed class HpReferenceCatalog
                 WindowsCatalogHelpers.ParseDate(Text(u, "DateReleased"), "yyyy-MM-dd"));
         }
 
-        return new HpReferenceCatalog(devices, solutions);
+        var successors = FindSuccessors(root, solutions);
+        return new HpReferenceCatalog(devices, solutions, successors, FindRetired(devices, successors));
+    }
+
+    /// <summary>
+    /// Follows the Supersedes attributes of both the live and the superseded list ("sp160309,sp157181" names
+    /// two) from each live SoftPaq to the live SoftPaqs that replace it. HP's data has loops (on 8861, sp165553
+    /// supersedes sp162877, which names sp165553 back), so a SoftPaq never counts as its own replacement.
+    /// </summary>
+    private static Dictionary<string, IReadOnlySet<string>> FindSuccessors(XElement root, IReadOnlyDictionary<string, HpSolution> solutions)
+    {
+        var newer = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var all = (root.Element("Solutions")?.Elements("UpdateInfo") ?? [])
+            .Concat(root.Element("Solutions-Superseded")?.Elements("UpdateInfo") ?? []);
+        foreach (var u in all)
+        {
+            var id = Text(u, "Id");
+            var supersedes = ((string?)u.Attribute("Supersedes"))?.Split(IdSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+            foreach (var old in supersedes.Where(old => id is not null && !string.Equals(old, id, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (!newer.TryGetValue(old, out var list))
+                {
+                    newer[old] = list = [];
+                }
+
+                list.Add(id!);
+            }
+        }
+
+        var result = new Dictionary<string, IReadOnlySet<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in solutions.Keys)
+        {
+            var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { id };
+            var queue = new Queue<string>([id]);
+            while (queue.TryDequeue(out var current))
+            {
+                foreach (var next in newer.GetValueOrDefault(current) ?? [])
+                {
+                    if (seen.Add(next))
+                    {
+                        if (solutions.ContainsKey(next))
+                        {
+                            found.Add(next);
+                        }
+
+                        queue.Enqueue(next);
+                    }
+                }
+            }
+
+            if (found.Count > 0)
+            {
+                result[id] = found;
+            }
+        }
+
+        return result;
+    }
+
+    private static HashSet<string> FindRetired(IReadOnlyList<HpCatalogDevice> devices, IReadOnlyDictionary<string, IReadOnlySet<string>> successors)
+    {
+        var lines = devices
+            .SelectMany(d => d.SolutionIds.Select(s => (Solution: s, Device: d.DeviceId.ToUpperInvariant())))
+            .ToLookup(x => x.Solution, x => x.Device, StringComparer.OrdinalIgnoreCase);
+        var retired = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (id, newer) in successors)
+        {
+            var covered = newer.SelectMany(n => lines[n]).ToHashSet(StringComparer.Ordinal);
+            if (lines[id].All(covered.Contains))
+            {
+                retired.Add(id);
+            }
+        }
+
+        return retired;
     }
 
     /// <summary>
@@ -112,11 +209,15 @@ internal sealed class HpReferenceCatalog
             var perSolution = matches
                 .Where(m => m.Strength == best)
                 .SelectMany(m => m.Catalog.SolutionIds.Select(s => (SolutionId: s, m.Catalog)))
-                .GroupBy(x => x.SolutionId, StringComparer.OrdinalIgnoreCase);
+                .GroupBy(x => x.SolutionId, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var matched = perSolution.Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             foreach (var group in perSolution)
             {
-                if (!Solutions.TryGetValue(group.Key, out var solution))
+                // A SoftPaq HP has replaced is left out when its replacement fits this device too.
+                if (!Solutions.TryGetValue(group.Key, out var solution) ||
+                    (Successors.TryGetValue(group.Key, out var newer) && newer.Any(matched.Contains)))
                 {
                     continue;
                 }
@@ -141,11 +242,13 @@ internal sealed class HpReferenceCatalog
     /// <summary>
     /// Every SoftPaq in the live Solutions list as a standalone offer (no device), ordered by category and
     /// title. HP gives several live SoftPaqs the same name when they serve different hardware (an SSD
-    /// firmware per drive model, a Wi-Fi driver per chip), so each SoftPaq ID is its own package. The
-    /// version shown is the SoftPaq version, since there is no installed driver to compare with.
+    /// firmware per drive model, a Wi-Fi driver per chip), so each SoftPaq ID is its own package, unless it
+    /// is <see cref="Retired"/>. The version shown is the SoftPaq version, since there is no installed
+    /// driver to compare with.
     /// </summary>
     public IReadOnlyList<DriverOffer> AllOffers(string sourceId, string sourceName) =>
         Solutions.Values
+            .Where(s => !Retired.Contains(s.Id))
             .Select(s => ToOffer(s, null, null, null, sourceId, sourceName))
             .OfType<DriverOffer>()
             .OrderBy(o => o.Category, StringComparer.OrdinalIgnoreCase)
