@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
@@ -79,7 +80,9 @@ public class LenovoCatalogTests
         Assert.Equal(@"%PACKAGEPATH%\installer.exe -s", offer.Install.Arguments);
         Assert.NotNull(offer.Install.ExtractCommand);
         Assert.Equal([0, 14, 15], offer.Install.SuccessExitCodes);
-        Assert.Equal([3010], offer.Install.RebootExitCodes);
+        Assert.Equal([0, 14, 15, 3010], offer.Install.RebootExitCodes); // Reboot type 3: every clean finish needs a restart
+        Assert.True(offer.MayRequireReboot);
+        Assert.Equal("Lenovo package n2hdr35w", offer.Description);
         Assert.Equal(new Uri("https://download.lenovo.com/pccbbs/mobiles/n2hdr35w.txt"), offer.DetailsUrl);
         Assert.False(offer.IsFirmware);
     }
@@ -136,6 +139,167 @@ public class LenovoCatalogTests
         Assert.True(source.IsSupported(TestSystems.HpEliteBook840G5 with { Manufacturer = "LENOVO" }));
         Assert.False(source.IsSupported(TestSystems.HpEliteBook840G5));
         Assert.False(source.IsSupported(TestSystems.HpEliteBook840G5 with { Manufacturer = "LENOVO", Os = OsFamily.Linux }));
+    }
+
+    private static LenovoPackage Descriptor(string folder, string id) =>
+        LenovoCatalog.ParsePackage(XDocument.Parse(Fixture.Read(folder, $"lenovo-{id}_2_.xml")), new Uri($"https://download.lenovo.com/pccbbs/mobiles/{id}_2_.xml"));
+
+    private static ParsedDevice Parsed(string name, params string[] ids) => new(TestSystems.Device(name, ids));
+
+    [Fact]
+    public void Firmware_filed_under_a_device_category_is_still_firmware()
+    {
+        // Lenovo's PackageType 4 is firmware, whatever the catalog category says.
+        var me = Descriptor("windows", "n2hrg36w"); // "Intel Management Engine Firmware", category chipset
+        var retimer = Descriptor("windows", "n32tt09w"); // "Intel Thunderbolt Retimer Firmware", category USB
+        var resource = Parsed("retimer", @"UEFI\RES_{AA096A98-94E6-479B-92F7-5771F6F2D96F}");
+
+        Assert.Equal(4, me.PackageType);
+        Assert.True(LenovoCatalog.ToOffer(me, "Motherboard Devices Backplanes core chipset onboard video PCIe switches", "lenovo", "Lenovo")!.IsFirmware);
+        var offer = LenovoCatalog.ToOffer(retimer, "USB Device FireWire IEEE 1394 Thunderbolt", resource, "lenovo", "Lenovo")!;
+        Assert.True(offer.IsFirmware);
+        Assert.Equal("1.2.28.0", offer.ComparableVersion);
+        Assert.False(LenovoCatalog.IsFirmware(Package(), "Display and Video Graphics"));
+    }
+
+    [Theory]
+    [InlineData("Intel Thunderbolt NVM Update - 10/11", true)]
+    [InlineData("ThinkPad EC Update Utility - 10/11", true)]
+    [InlineData("UEFI Capsule for ThinkPad - 11", true)]
+    [InlineData("Realtek Audio Driver - 10 (1809 or Later)/11 (21H2 or Later)", false)]
+    [InlineData("Intel Wireless LAN Driver - 11 (24H2)", false)]
+    public void Firmware_words_in_a_title(string title, bool expected) =>
+        Assert.Equal(expected, LenovoCatalog.TitleSaysFirmware(title));
+
+    [Fact]
+    public void Packages_that_restart_the_pc_by_themselves_say_so()
+    {
+        var camera = Descriptor("windows", "n24ci07w"); // Reboot type 1: the package restarts the PC
+        var me = Descriptor("windows", "n2hrg36w"); // Reboot type 5: restart straight after
+        var lan = Descriptor("windows", "mdetn007da_p620_24h2"); // Reboot type 0
+
+        var cameraOffer = LenovoCatalog.ToOffer(camera, "Camera and Card Reader", "lenovo", "Lenovo")!;
+        Assert.Equal(1, camera.RebootType);
+        Assert.True(LenovoCatalog.RestartsByItself(camera));
+        Assert.Contains("restarts the PC", cameraOffer.Description, StringComparison.Ordinal);
+        Assert.Contains(0, cameraOffer.Install.RebootExitCodes);
+        Assert.True(LenovoCatalog.RestartsByItself(me));
+
+        var lanOffer = LenovoCatalog.ToOffer(lan, "Networking LAN Ethernet", "lenovo", "Lenovo")!;
+        Assert.False(LenovoCatalog.RestartsByItself(lan));
+        Assert.False(lanOffer.MayRequireReboot);
+        Assert.Equal([3010], lanOffer.Install.RebootExitCodes);
+        Assert.Equal("Lenovo package mdetn007da_p620_24h2", lanOffer.Description);
+    }
+
+    [Fact]
+    public void Hardware_ids_without_a_bus_match_inside_the_device_id()
+    {
+        // Lenovo lists Realtek codecs as "VEN_10EC&DEV_0257", without "HDAUDIO\FUNC_01&".
+        var audio = LenovoCatalog.ParsePackage(XDocument.Parse(Fixture.Read("search", "lenovo-n24au05w_2_.xml")), new Uri("https://download.lenovo.com/pccbbs/mobiles/n24au05w_2_.xml"));
+        var codec = Parsed("codec", @"HDAUDIO\FUNC_01&VEN_10EC&DEV_0257&SUBSYS_17AA225D&REV_1000", @"HDAUDIO\FUNC_01&VEN_10EC&DEV_0257&SUBSYS_17AA225D");
+
+        Assert.Single(LenovoCatalog.MatchingDevices(audio, [codec]));
+        Assert.Equal("6.0.9354.1", LenovoCatalog.DriverVersionFor(audio, codec));
+        Assert.False(LenovoCatalog.IdMatches("DEV_025", codec));
+        Assert.False(LenovoCatalog.IdMatches("VEN_10EC&DEV_02", codec));
+        Assert.True(LenovoCatalog.IdMatches(@"HDAUDIO\FUNC_01&VEN_10EC", codec));
+        Assert.True(LenovoCatalog.IdMatches("*LEN0268", Parsed("trackpoint", @"ACPI\LEN0268")));
+        Assert.True(LenovoCatalog.IdMatches("*LEN0268", Parsed("trackpoint", "*LEN0268")));
+        Assert.False(LenovoCatalog.IdMatches("*LEN0268", Parsed("other", @"ACPI\LEN02680")));
+    }
+
+    [Fact]
+    public void A_device_named_only_in_the_dependencies_is_not_the_device_a_package_replaces_the_driver_of()
+    {
+        // The IR camera firmware tool needs the camera present; it does not install the camera's driver.
+        var firmware = Descriptor("windows", "n24ci07w");
+        var camera = Parsed("ir camera", @"USB\VID_04F2&PID_B613&REV_0012&MI_00", @"USB\VID_04F2&PID_B613&MI_00");
+
+        Assert.Contains(@"USB\VID_04F2&PID_B613", firmware.HardwareIds);
+        Assert.Empty(LenovoCatalog.MatchingDevices(firmware, [camera]));
+    }
+
+    [Fact]
+    public void Dependencies_rule_out_missing_hardware_and_the_wrong_windows()
+    {
+        var videoFeatures = Descriptor("windows", "n24db22w"); // needs an NVIDIA GPU and an Intel GPU
+        var intel = Parsed("intel", @"PCI\VEN_8086&DEV_5917&SUBSYS_225D17AA&REV_07");
+        var nvidia = Parsed("nvidia", @"PCI\VEN_10DE&DEV_1C91&SUBSYS_225D17AA&REV_A1");
+
+        Assert.False(LenovoCatalog.Applies(videoFeatures, new LenovoTarget(false, 19045, [intel])));
+        Assert.Null(LenovoCatalog.Applies(videoFeatures, new LenovoTarget(false, 19045, [intel, nvidia]))); // BIOS level unknown
+        Assert.False(LenovoCatalog.Applies(videoFeatures, new LenovoTarget(false, 15063, [intel, nvidia]))); // before 16299
+
+        var lan24H2 = Descriptor("windows", "mdetn007da_p620_24h2"); // Windows 11 build 26100 only
+        Assert.NotEqual(false, LenovoCatalog.Applies(lan24H2, new LenovoTarget(true, 26100, null)));
+        Assert.False(LenovoCatalog.Applies(lan24H2, new LenovoTarget(true, 22631, null)));
+        Assert.False(LenovoCatalog.Applies(lan24H2, new LenovoTarget(false, 19045, null)));
+        Assert.NotEqual(false, LenovoCatalog.Applies(lan24H2, new LenovoTarget(true, null, null)));
+
+        var camera = Descriptor("windows", "n24ci07w"); // Windows 10 only
+        Assert.False(LenovoCatalog.Applies(camera, new LenovoTarget(true, null, null)));
+        Assert.Equal([(26100, 26100)], LenovoCatalog.BuildRanges(lan24H2));
+        Assert.Equal([(16299, int.MaxValue), (22000, int.MaxValue)], LenovoCatalog.BuildRanges(videoFeatures));
+        Assert.Empty(LenovoCatalog.BuildRanges(camera)); // limited by a Lenovo detection program instead
+    }
+
+    [Fact]
+    public async Task Scan_offers_the_driver_for_this_windows_build_and_leaves_firmware_tools_off_device_rows()
+    {
+        using var dir = new TempDir();
+        string[] ids = ["n24ci07w", "n24db22w", "mdetn007da_p620_24h2"];
+        var handler = new FakeHttpHandler();
+        var catalog = new StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?><packages>");
+        foreach (var id in ids)
+        {
+            var bytes = await File.ReadAllBytesAsync(Fixture.PathOf("windows", $"lenovo-{id}_2_.xml"), TestContext.Current.CancellationToken);
+            handler.Add($"https://download.lenovo.com/pccbbs/mobiles/{id}_2_.xml", bytes);
+            catalog.Append(CultureInfo.InvariantCulture, $"<package><location>https://download.lenovo.com/pccbbs/mobiles/{id}_2_.xml</location><category>Driver</category><checksum type=\"sha256\">{Convert.ToHexString(SHA256.HashData(bytes))}</checksum></package>");
+        }
+
+        handler.Add("https://download.lenovo.com/catalog/30E1_Win11.xml", catalog.Append("</packages>").ToString());
+        var devices = new[]
+        {
+            TestSystems.Device("ir camera", @"USB\VID_04F2&PID_B613&REV_0012&MI_00", @"USB\VID_04F2&PID_B613&MI_00") with { DriverVersion = "10.0.19041.1" },
+            TestSystems.Device("intel gpu", @"PCI\VEN_8086&DEV_5917&SUBSYS_225D17AA&REV_07") with { DriverVersion = "26.20.100.6000" },
+            TestSystems.Device("marvell", @"PCI\VEN_1D6A&DEV_94C0&SUBSYS_94C01D6A&REV_02") with { DriverVersion = "3.1.3.0" },
+        };
+        var source = new LenovoCatalogSource(new HttpClient(handler), new FakeProcessRunner(), new ListLog(), dir.Path);
+        var system = TestSystems.HpEliteBook840G5 with { Manufacturer = "LENOVO", LenovoMachineType = "30E1" };
+
+        var on24H2 = await source.FindOffersAsync(system with { WindowsBuild = 26100 }, devices, null, TestContext.Current.CancellationToken);
+        var on23H2 = await source.FindOffersAsync(system with { WindowsBuild = 22631 }, devices, null, TestContext.Current.CancellationToken);
+
+        var lan = Assert.Single(on24H2);
+        Assert.Equal("3.1.8.0", lan.ComparableVersion);
+        Assert.Equal(devices[2].InstanceId, lan.DeviceInstanceId);
+        Assert.Empty(on23H2); // the 24H2 package is for build 26100 only
+    }
+
+    [Fact]
+    public async Task A_timed_out_descriptor_is_skipped_and_every_descriptor_failing_fails_the_source()
+    {
+        using var dir = new TempDir();
+        var log = new ListLog();
+        var timeout = new ThrowingHandler(new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing."));
+        var cache = new CatalogCache(new HttpClient(timeout), dir.Path);
+
+        Assert.Null(await LenovoCatalogSource.LoadPackageAsync(cache, log, new LenovoPackageRef(PackageUrl, "Display and Video Graphics", null), TestContext.Current.CancellationToken));
+        Assert.Contains(log.Lines, l => l.StartsWith("WARN", StringComparison.Ordinal) && l.Contains("HttpClient.Timeout", StringComparison.Ordinal));
+
+        var handler = new FakeHttpHandler().Add(
+            "https://download.lenovo.com/catalog/20QD_Win10.xml",
+            $"<packages><package><location>{PackageUrl}</location><category>Audio</category></package></packages>");
+        var source = new LenovoCatalogSource(new HttpClient(handler), new FakeProcessRunner(), log, dir.Path);
+        var system = TestSystems.HpEliteBook840G5 with { Manufacturer = "LENOVO", LenovoMachineType = "20QD" };
+        await Assert.ThrowsAsync<HttpRequestException>(() => source.FindOffersAsync(system, [IntelUhd()], null, TestContext.Current.CancellationToken));
+    }
+
+    private sealed class ThrowingHandler(Exception error) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromException<HttpResponseMessage>(error);
     }
 
     /// <summary>Serves a stale copy of a file the first time, then the real one.</summary>

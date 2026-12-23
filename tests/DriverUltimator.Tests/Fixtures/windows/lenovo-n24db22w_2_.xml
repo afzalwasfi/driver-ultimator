@@ -1,0 +1,93 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Package name="NV_AUDIO_N24DB" id="n24db22w" version="32.0.15.7240" hide="False" pcdDescriptor="0230">
+  <Title default="EN">
+    <Desc id="EN">ThinkPad Video Features Driver - 10 (1709 or Later)/11 (21H2 or Later)</Desc>
+  </Title>
+  <Severity type="2" />
+  <ExtractCommand>n24db22w.exe /VERYSILENT /DIR=%PACKAGEPATH% /EXTRACT="YES"</ExtractCommand>
+  <ReleaseDate>2025-05-14</ReleaseDate>
+  <Reboot type="3" />
+  <PackageType type="2" />
+  <Install rc="0,259,3010" type="cmd" default="EN">
+    <Cmdline id="EN">%PACKAGEPATH%\n24db22w.exe /verysilent /DIR=%PACKAGEPATH%\TMP</Cmdline>
+  </Install>
+  <DetectInstall>
+    <And>
+      <_Driver>
+        <HardwareID>PCI\VEN_10DE&amp;DEV_134D</HardwareID>
+        <HardwareID>PCI\VEN_10DE&amp;DEV_1C91</HardwareID>
+        <HardwareID>PCI\VEN_10DE&amp;DEV_1CBD</HardwareID>
+        <Date>2025-02-11</Date>
+        <Version>32.0.15.7240^</Version>
+      </_Driver>
+      <_Driver>
+        <HardwareID>PCI\VEN_8086&amp;DEV_5906</HardwareID>
+        <HardwareID>PCI\VEN_8086&amp;DEV_5916</HardwareID>
+        <HardwareID>PCI\VEN_8086&amp;DEV_5917</HardwareID>
+        <Date>2024-08-13</Date>
+        <Version>31.0.101.2130^</Version>
+      </_Driver>
+    </And>
+  </DetectInstall>
+  <Dependencies>
+    <And>
+      <_Bios>
+        <Level>*</Level>
+        <Level>N24ET*</Level>
+        <Level>N22ET*</Level>
+      </_Bios>
+      <Or>
+        <And>
+          <_OS>
+            <OS>WIN10</OS>
+            <OS>WIN10.*</OS>
+            <OS>WIN10-ENT</OS>
+            <OS>WIN10-ENT.*</OS>
+            <OS>WIN10-PRO</OS>
+            <OS>WIN10-PRO.*</OS>
+          </_OS>
+          <_CPUAddressWidth>
+            <AddressWidth>64</AddressWidth>
+          </_CPUAddressWidth>
+          <_WindowsBuildVersion>
+            <Version>16299^</Version>
+          </_WindowsBuildVersion>
+        </And>
+        <And>
+          <_OS>
+            <OS>WIN11</OS>
+          </_OS>
+          <_WindowsBuildVersion>
+            <Version>22000^</Version>
+          </_WindowsBuildVersion>
+        </And>
+      </Or>
+      <Or>
+        <_PnPID>PCI\VEN_10DE&amp;DEV_134D</_PnPID>
+        <_PnPID>PCI\VEN_10DE&amp;DEV_1C91</_PnPID>
+        <_PnPID>PCI\VEN_10DE&amp;DEV_1CBD</_PnPID>
+      </Or>
+      <Or>
+        <_PnPID>PCI\VEN_8086&amp;DEV_5906</_PnPID>
+        <_PnPID>PCI\VEN_8086&amp;DEV_5916</_PnPID>
+        <_PnPID>PCI\VEN_8086&amp;DEV_5917</_PnPID>
+      </Or>
+    </And>
+  </Dependencies>
+  <Files>
+    <Installer>
+      <File>
+        <Name>n24db22w.exe</Name>
+        <CRC>CEB1D5B6312A233C2ED38EF270998FCE3A97BE436F76C15D006487BDD6EE87D3</CRC>
+        <Size>1303169920</Size>
+      </File>
+    </Installer>
+    <Readme default="EN">
+      <File id="EN">
+        <Name>n24db22w.html</Name>
+        <CRC>5B29960619E7F3AFDFA479411EBB8DCFD20F20DD9C2A3FCB0F3930A6753EDA77</CRC>
+        <Size>78128</Size>
+      </File>
+    </Readme>
+  </Files>
+</Package>

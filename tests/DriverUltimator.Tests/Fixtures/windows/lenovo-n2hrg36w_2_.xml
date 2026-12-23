@@ -1,0 +1,82 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Package name="FWU_INTE_N2HRG" id="n2hrg36w" version="12.0.95.2489" hide="False" pcdDescriptor="0230">
+  <Title default="EN">
+    <Desc id="EN">Intel Management Engine Firmware - 10 (1803 or Later)/11 (21H2 or Later)</Desc>
+  </Title>
+  <Severity type="1" />
+  <ExtractCommand>n2hrg36w.exe /VERYSILENT /DIR=%PACKAGEPATH% /EXTRACT="YES"</ExtractCommand>
+  <ReleaseDate>2024-10-28</ReleaseDate>
+  <Reboot type="5" />
+  <PackageType type="4" />
+  <Install rc="0" rccancel="20" type="cmd" default="EN">
+    <Cmdline id="EN">%PACKAGEPATH%\FWCapUpdate_v46.exe /silent</Cmdline>
+  </Install>
+  <DetectInstall>
+    <_Firmware>
+      <HardwareIDs>UEFI\RES_{C3e4BE53-E714-4EA1-BB9C-7FE13A98B556}</HardwareIDs>
+      <HardwareIDs>UEFI\RES_{32C6986C-23AC-4DFF-8D8B-D43A58EC48F7}</HardwareIDs>
+      <Version hex2dec="True">C05F09B9^</Version>
+    </_Firmware>
+  </DetectInstall>
+  <Dependencies>
+    <And>
+      <Or>
+        <And>
+          <_OS>
+            <OS>WIN10</OS>
+            <OS>WIN10.*</OS>
+            <OS>WIN10-ENT</OS>
+            <OS>WIN10-ENT.*</OS>
+            <OS>WIN10-PRO</OS>
+            <OS>WIN10-PRO.*</OS>
+          </_OS>
+          <_CPUAddressWidth>
+            <AddressWidth>64</AddressWidth>
+          </_CPUAddressWidth>
+          <_WindowsBuildVersion>
+            <Version>17134^</Version>
+          </_WindowsBuildVersion>
+        </And>
+        <_OS>
+          <OS>WIN11</OS>
+        </_OS>
+      </Or>
+      <Or>
+        <_PnPID>UEFI\RES_{C3e4BE53-E714-4EA1-BB9C-7FE13A98B556}</_PnPID>
+        <_PnPID>UEFI\RES_{32C6986C-23AC-4DFF-8D8B-D43A58EC48F7}</_PnPID>
+      </Or>
+      <_Driver>
+        <HardwareID>PCI\VEN_8086&amp;DEV_9DE0</HardwareID>
+        <Version>2031.15.0.1743^</Version>
+      </_Driver>
+      <And>
+        <Not>
+          <_Bios>
+            <Level>N2HET0*</Level>
+            <Level>N2HET1*</Level>
+            <Level>N2HET2*</Level>
+          </_Bios>
+        </Not>
+        <_Bios>
+          <Level>N2HET*</Level>
+        </_Bios>
+      </And>
+    </And>
+  </Dependencies>
+  <Files>
+    <Installer>
+      <File>
+        <Name>n2hrg36w.exe</Name>
+        <CRC>E7CC948C159813AB0B83E06C77639436700B2B22F787154EA66F4A09E0E35D50</CRC>
+        <Size>9256432</Size>
+      </File>
+    </Installer>
+    <Readme default="EN">
+      <File id="EN">
+        <Name>n2hrg36w.html</Name>
+        <CRC>7233C731F5DF7564CCB3AC53BFB0CFC3D3CE84C754CE491C38C3FE5FCE9FC7B0</CRC>
+        <Size>75099</Size>
+      </File>
+    </Readme>
+  </Files>
+</Package>

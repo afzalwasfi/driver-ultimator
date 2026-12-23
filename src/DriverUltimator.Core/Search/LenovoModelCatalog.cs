@@ -103,23 +103,85 @@ public sealed partial class LenovoModelCatalog : IModelCatalog
 
         var refs = LenovoCatalog.ParseCatalog(catalog);
         status?.Report($"Reading {refs.Count} Lenovo package descriptions");
-        var offers = new ConcurrentBag<DriverOffer>();
+
+        // The hardware and the exact build are not known here, only the Windows release.
+        var target = new LenovoTarget(os.Id.EndsWith(Windows11, StringComparison.Ordinal), null, null);
+        var found = new ConcurrentBag<(LenovoPackage Package, DriverOffer Offer)>();
         await Parallel.ForEachAsync(
             refs,
             new ParallelOptions { MaxDegreeOfParallelism = LenovoCatalogSource.Concurrency, CancellationToken = ct },
             async (packageRef, token) =>
             {
                 var package = await LenovoCatalogSource.LoadPackageAsync(_cache, _log, packageRef, token).ConfigureAwait(false);
-                if (package is not null && LenovoCatalog.ToOffer(package, packageRef.Category, Id, DisplayName) is { } offer)
+                if (package is not null && LenovoCatalog.Applies(package, target) != false &&
+                    LenovoCatalog.ToOffer(package, packageRef.Category, Id, DisplayName) is { } offer)
                 {
-                    offers.Add(offer with { IsFirmware = offer.IsFirmware || TitleSaysFirmware(offer.Title) });
+                    found.Add((package, offer));
                 }
             }).ConfigureAwait(false);
 
-        var result = NewestPerInstaller(offers);
-        _log.Info($"lenovo: {model.Name} {os.Id}: {refs.Count} packages read, {result.Count} offers.");
+        var current = WithoutSuperseded([.. found]);
+        var result = NewestPerInstaller(current);
+        _log.Info($"lenovo: {model.Name} {os.Id}: {refs.Count} packages read, {found.Count - current.Count} superseded, {result.Count} offers.");
         return result;
     }
+
+    /// <summary>
+    /// Lenovo keeps old packages in a model's catalog after newer ones replace them, often under another name
+    /// ("Intel 9560 Wireless LAN Driver (Windows 10 Version 1709)" next to "Intel WLAN Driver - 10 (1809 or
+    /// Later)/11"). A package is left out when another one in the same category, also firmware or also not,
+    /// installs a driver for every hardware ID it does, newer for at least one and older for none, was released no
+    /// earlier, and names every Windows build the other one names in its rules (one without build rules is limited
+    /// by Lenovo's detection programs, which cannot be read here). Build-specific variants ("Marvell Lan
+    /// Driver - 11 (22H2)" next to "- 11 (24H2)") therefore all stay, and packages without driver blocks (tools,
+    /// BIOS) are always kept.
+    /// </summary>
+    internal static IReadOnlyList<DriverOffer> WithoutSuperseded(IReadOnlyList<(LenovoPackage Package, DriverOffer Offer)> found)
+    {
+        var facts = found
+            .Select(f => new PackageFacts(f.Package, f.Offer, LenovoCatalog.DriverVersionsById(f.Package), LenovoCatalog.BuildRanges(f.Package)))
+            .ToList();
+        return facts
+            .Where(a => a.Versions.Count == 0 || !facts.Any(b => !ReferenceEquals(a.Package, b.Package) && Supersedes(b, a)))
+            .Select(a => a.Offer)
+            .ToList();
+
+        static bool Supersedes(PackageFacts newer, PackageFacts older)
+        {
+            if (newer.Offer.IsFirmware != older.Offer.IsFirmware ||
+                !string.Equals(newer.Offer.Category, older.Offer.Category, StringComparison.OrdinalIgnoreCase) ||
+                (newer.Offer.ReleaseDate is { } newerDate && older.Offer.ReleaseDate is { } olderDate && newerDate < olderDate) ||
+                !older.Builds.All(o => newer.Builds.Any(n => n.First <= o.First && n.Last >= o.Last)))
+            {
+                return false;
+            }
+
+            var strictlyNewer = false;
+            foreach (var (id, olderVersion) in older.Versions)
+            {
+                if (!newer.Versions.TryGetValue(id, out var newerVersion) || olderVersion is null || newerVersion is null)
+                {
+                    return false;
+                }
+
+                var order = newerVersion.CompareTo(olderVersion);
+                if (order < 0)
+                {
+                    return false;
+                }
+
+                strictlyNewer |= order > 0;
+            }
+
+            return strictlyNewer;
+        }
+    }
+
+    private sealed record PackageFacts(
+        LenovoPackage Package,
+        DriverOffer Offer,
+        IReadOnlyDictionary<string, DriverVersion?> Versions,
+        IReadOnlyList<(int First, int Last)> Builds);
 
     internal static Uri CatalogUrl(string catalogId) => new($"https://download.lenovo.com/catalog/{catalogId}.xml");
 
@@ -218,8 +280,7 @@ public sealed partial class LenovoModelCatalog : IModelCatalog
     /// Lenovo files many firmware tools under device categories ("Intel Management Engine Firmware" under
     /// chipset, "USB Hub FW Utility" under docking), so the title is checked as well as the category.
     /// </summary>
-    internal static bool TitleSaysFirmware(string title) =>
-        WindowsCatalogHelpers.LooksLikeFirmware(title) || FwWordRegex().IsMatch(title);
+    internal static bool TitleSaysFirmware(string title) => LenovoCatalog.TitleSaysFirmware(title);
 
     /// <summary>The model's machine types (key first), keeping only well-formed four-character ones.</summary>
     private static IReadOnlyList<string> MachineTypes(ModelMatch model) =>
@@ -316,7 +377,4 @@ public sealed partial class LenovoModelCatalog : IModelCatalog
 
     [GeneratedRegex("^[0-9A-Z]{4}_Win1[01]$")]
     private static partial Regex CatalogIdRegex();
-
-    [GeneratedRegex(@"\bFW\b")]
-    private static partial Regex FwWordRegex();
 }

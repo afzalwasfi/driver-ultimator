@@ -1,0 +1,65 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Package name="IGED_N24RY" id="n24ry02w" version="12.18.9.11" hide="False">
+  <Title default="EN">
+    <Desc id="EN">Intel Gigabit Ethernet Driver (Windows 10 Version 1803 or Earlier ) - 10 [64]</Desc>
+  </Title>
+  <Severity type="1" />
+  <ExtractCommand>n24ry02w.exe /VERYSILENT /DIR=%PACKAGEPATH% /EXTRACT="YES"</ExtractCommand>
+  <ReleaseDate>2019-10-28</ReleaseDate>
+  <Reboot type="3" />
+  <PackageType type="2" />
+  <Install rc="1,256,1073741825,1073742080" type="cmd" default="EN">
+    <Cmdline id="EN">%PACKAGEPATH%\dpinst.exe /q /sa /se /sw</Cmdline>
+  </Install>
+  <DetectInstall>
+    <_Driver>
+      <HardwareID>PCI\VEN_8086&amp;DEV_15D7&amp;SUBSYS_225D17AA</HardwareID>
+      <HardwareID>PCI\VEN_8086&amp;DEV_15D8&amp;SUBSYS_225D17AA</HardwareID>
+      <Date>2019-09-05</Date>
+      <Version>12.18.9.11^</Version>
+    </_Driver>
+  </DetectInstall>
+  <Dependencies>
+    <And>
+      <_OS>
+        <OS>WIN10</OS>
+        <OS>WIN10.*</OS>
+        <OS>WIN10-ENT</OS>
+        <OS>WIN10-ENT.*</OS>
+        <OS>WIN10-PRO</OS>
+        <OS>WIN10-PRO.*</OS>
+      </_OS>
+      <_ExternalDetection rc="0,1,2,3,4">%PACKAGEPATH%\getw10ver6.exe</_ExternalDetection>
+      <Or>
+        <_PnPID>PCI\VEN_8086&amp;DEV_15D7&amp;SUBSYS_225D17AA</_PnPID>
+        <_PnPID>PCI\VEN_8086&amp;DEV_15D8&amp;SUBSYS_225D17AA</_PnPID>
+      </Or>
+      <_CPUAddressWidth>
+        <AddressWidth>64</AddressWidth>
+      </_CPUAddressWidth>
+    </And>
+  </Dependencies>
+  <Files>
+    <Installer>
+      <File>
+        <Name>n24ry02w.exe</Name>
+        <CRC>C983937345AF988E931A54BE0DD0E4D90272E148F1EB5994E740C22246F9686E</CRC>
+        <Size>1032056</Size>
+      </File>
+    </Installer>
+    <Readme default="EN">
+      <File id="EN">
+        <Name>n24ry02w.txt</Name>
+        <CRC>C43D95B15D3C2AC903F6E84AF0AB35A558BB936C31B591F249634A08C3D330DD</CRC>
+        <Size>7533</Size>
+      </File>
+    </Readme>
+    <External>
+      <File>
+        <Name>getw10ver6.exe</Name>
+        <CRC>D983A6376977C6B578D05232FEE0BDFA2C66538FDB2B35CA41694A900A2DEB6A</CRC>
+        <Size>159048</Size>
+      </File>
+    </External>
+  </Files>
+</Package>

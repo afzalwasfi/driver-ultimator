@@ -60,9 +60,12 @@ public sealed class LenovoCatalogSource : IDriverSource
 
         var refs = LenovoCatalog.ParseCatalog(catalog);
         var parsedDevices = ParsedDevice.From(devices);
+        var target = new LenovoTarget(WindowsCatalogHelpers.IsWindows11(system), system.WindowsBuild, parsedDevices);
         status?.Report($"Reading {refs.Count} Lenovo package descriptions");
 
         var offers = new ConcurrentBag<DriverOffer>();
+        var read = 0;
+        var notApplicable = 0;
         await Parallel.ForEachAsync(
             refs,
             new ParallelOptions { MaxDegreeOfParallelism = Concurrency, CancellationToken = ct },
@@ -71,6 +74,14 @@ public sealed class LenovoCatalogSource : IDriverSource
                 var package = await LoadPackageAsync(_cache, _log, packageRef, token).ConfigureAwait(false);
                 if (package is null)
                 {
+                    return;
+                }
+
+                Interlocked.Increment(ref read);
+                if (LenovoCatalog.Applies(package, target) == false)
+                {
+                    // Another Windows build, or hardware this PC does not have (Lenovo's own Dependencies rules).
+                    Interlocked.Increment(ref notApplicable);
                     return;
                 }
 
@@ -83,8 +94,14 @@ public sealed class LenovoCatalogSource : IDriverSource
                 }
             }).ConfigureAwait(false);
 
+        if (refs.Count > 0 && read == 0)
+        {
+            // Every descriptor failed (offline halfway, or the server is refusing): saying "no updates" would be wrong.
+            throw new HttpRequestException($"None of the {refs.Count} Lenovo package descriptions could be read; see the log for each one.");
+        }
+
         var result = WindowsCatalogHelpers.NewestPerDevice(offers);
-        _log.Info($"lenovo: {refs.Count} packages read, {result.Count} offers.");
+        _log.Info($"lenovo: {read} of {refs.Count} packages read, {notApplicable} not for this PC, {result.Count} offers.");
         return result;
     }
 
@@ -130,8 +147,11 @@ public sealed class LenovoCatalogSource : IDriverSource
 
             return LenovoCatalog.ParsePackage(doc, packageRef.Location);
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or System.Xml.XmlException)
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or System.Xml.XmlException or IOException ||
+                                   (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
+            // A timed-out request (HttpClient reports it as a cancellation nobody asked for) or a cache file
+            // that cannot be written costs this one package, not the whole Lenovo catalog.
             log.Warn($"lenovo: skipped {packageRef.Location}: {ex.Message}");
             return null;
         }

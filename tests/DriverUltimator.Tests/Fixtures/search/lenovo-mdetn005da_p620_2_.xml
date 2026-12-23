@@ -1,0 +1,58 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Package name="LAN_MDETN003_P620_22621" id="mdetn005da_p620" version="3.1.7.0" hide="False">
+  <Title default="EN">
+    <Desc id="EN">Marvell Lan Driver - 11 (22H2)</Desc>
+  </Title>
+  <Severity type="2" />
+  <ExtractCommand>mdetn005da.exe /VERYSILENT /DIR=%PACKAGEPATH% /EXTRACT="YES"</ExtractCommand>
+  <ReleaseDate>2023-10-11</ReleaseDate>
+  <Reboot type="3" />
+  <PackageType type="2" />
+  <Install rc="0,3010" type="cmd" default="EN">
+    <Cmdline id="EN">%PACKAGEPATH%\marvell_aqtion_3.1.7.0_installer.msi /quiet</Cmdline>
+  </Install>
+  <DetectInstall>
+    <_Driver>
+      <HardwareID>PCI\VEN_1D6A&amp;DEV_94C0</HardwareID>
+      <HardwareID>PCI\VEN_1D6A&amp;DEV_93C0</HardwareID>
+      <HardwareID>PCI\VEN_1D6A&amp;DEV_04C0</HardwareID>
+      <Date>2022-06-02</Date>
+      <Version>3.1.7.0^</Version>
+    </_Driver>
+  </DetectInstall>
+  <Dependencies>
+    <And>
+      <_Bios>
+        <Level>*</Level>
+        <Level>S07KT*</Level>
+      </_Bios>
+      <_OS>
+        <OS>WIN11</OS>
+      </_OS>
+      <_WindowsBuildVersion>
+        <Version>22621</Version>
+      </_WindowsBuildVersion>
+      <Or>
+        <_PnPID>PCI\VEN_1D6A&amp;DEV_94C0</_PnPID>
+        <_PnPID>PCI\VEN_1D6A&amp;DEV_93C0</_PnPID>
+        <_PnPID>PCI\VEN_1D6A&amp;DEV_04C0</_PnPID>
+      </Or>
+    </And>
+  </Dependencies>
+  <Files>
+    <Installer>
+      <File>
+        <Name>mdetn005da.exe</Name>
+        <CRC>8EAFCB15D2A65E83F88984A723B8AF99548C1A239085AE35A21592644262D9E0</CRC>
+        <Size>1774504</Size>
+      </File>
+    </Installer>
+    <Readme default="EN">
+      <File id="EN">
+        <Name>mdetn005da.txt</Name>
+        <CRC>A2AC3BE7861DC39AEE1BC048E3490F5FFAAEAAD109FD7E5301284D160465E8FD</CRC>
+        <Size>9634</Size>
+      </File>
+    </Readme>
+  </Files>
+</Package>

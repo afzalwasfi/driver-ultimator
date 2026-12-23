@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Package name="NFC_N24WA" id="n24wa02w" version="12.0.2.0" hide="False">
+  <Title default="EN">
+    <Desc id="EN">NXP NFC Driver (Windows 10 Build 1709) - 10 [64]</Desc>
+  </Title>
+  <Severity type="2" />
+  <ExtractCommand>n24wa02w.exe /VERYSILENT /DIR=%PACKAGEPATH% /EXTRACT="YES"</ExtractCommand>
+  <ReleaseDate>2018-11-12</ReleaseDate>
+  <Reboot type="3" />
+  <PackageType type="2" />
+  <Install rc="1" type="cmd" default="EN">
+    <Cmdline id="EN">%PACKAGEPATH%\dpinst.exe /s</Cmdline>
+  </Install>
+  <DetectInstall>
+    <_Driver>
+      <HardwareID>ACPI\VEN_NXP&amp;DEV_1001</HardwareID>
+      <Date>2017-10-06</Date>
+      <Version>12.0.2.0^</Version>
+    </_Driver>
+  </DetectInstall>
+  <Dependencies>
+    <And>
+      <_OS>
+        <OS>WIN10</OS>
+        <OS>WIN10.*</OS>
+        <OS>WIN10-ENT</OS>
+        <OS>WIN10-ENT.*</OS>
+        <OS>WIN10-PRO</OS>
+        <OS>WIN10-PRO.*</OS>
+      </_OS>
+      <Or>
+        <_PnPID>ACPI\VEN_NXP&amp;DEV_1001</_PnPID>
+      </Or>
+      <_CPUAddressWidth>
+        <AddressWidth>64</AddressWidth>
+      </_CPUAddressWidth>
+      <_ExternalDetection rc="3">getw10ver5.exe</_ExternalDetection>
+    </And>
+  </Dependencies>
+  <Files>
+    <Installer>
+      <File>
+        <Name>n24wa02w.exe</Name>
+        <CRC>75721E7A870708B0A8BBF51212D386A1BE169528</CRC>
+        <Size>1650200</Size>
+      </File>
+    </Installer>
+    <Readme default="EN">
+      <File id="EN">
+        <Name>n24wa02w.txt</Name>
+        <CRC>89C4C597630BFF94E1DBC0A2892335AF72370DE7122ECCE9178A92B3037A83F9</CRC>
+        <Size>7387</Size>
+      </File>
+    </Readme>
+    <External>
+      <File>
+        <Name>getw10ver5.exe</Name>
+        <CRC>129F082A273AF100BBC6F50A5B825E921C715F2B5D5D354F064EE29FD1575E80</CRC>
+        <Size>159080</Size>
+      </File>
+    </External>
+  </Files>
+</Package>
