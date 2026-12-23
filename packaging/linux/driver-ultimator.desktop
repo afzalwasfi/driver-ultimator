@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Driver Ultimator
+GenericName=Driver Updater
+Comment=Find missing and outdated drivers and install the newest ones from the manufacturers
+Exec=driver-ultimator
+Icon=driver-ultimator
+Terminal=false
+Categories=System;Settings;HardwareSettings;
+Keywords=driver;drivers;update;updater;firmware;hardware;fwupd;nvidia;missing;outdated;
+StartupNotify=true
