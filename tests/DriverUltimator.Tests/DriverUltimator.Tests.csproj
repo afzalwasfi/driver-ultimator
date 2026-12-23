@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\DriverUltimator.Core\DriverUltimator.Core.csproj" />
+    <ProjectReference Include="..\..\src\DriverUltimator.Cli\DriverUltimator.Cli.csproj" />
   </ItemGroup>
 
 </Project>
