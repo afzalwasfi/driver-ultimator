@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using DriverUltimator.Core.Infrastructure;
 using DriverUltimator.Core.Models;
 using DriverUltimator.Core.Search;
+using DriverUltimator.Core.Sources.Windows;
 using DriverUltimator.Tests.Sources.Windows;
 
 namespace DriverUltimator.Tests.Search;
@@ -212,6 +213,58 @@ public class LenovoModelCatalogTests
                 lines.Add(value);
             }
         }
+    }
+
+    private static (LenovoPackage, DriverOffer) Listed(string folder, string id, string category)
+    {
+        var package = LenovoCatalog.ParsePackage(XDocument.Parse(Fixture.Read(folder, $"lenovo-{id}_2_.xml")), new Uri($"{Mobiles}{id}_2_.xml"));
+        return (package, LenovoCatalog.ToOffer(package, category, "lenovo", "Lenovo")!);
+    }
+
+    [Fact]
+    public void Packages_replaced_by_a_newer_one_for_the_same_hardware_are_left_out()
+    {
+        // From the ThinkPad T480 (20L6) Windows 10 catalog: the NXP NFC driver for Windows 10 1709 sits next to
+        // the one for 1809 and later, which covers the same device with a newer driver.
+        var nfc1709 = Listed("search", "n24wa02w", "Software and Utilities");
+        var nfcCurrent = Listed("search", "n24wa04w", "Software and Utilities");
+
+        Assert.Equal([nfcCurrent.Item2], LenovoModelCatalog.WithoutSuperseded([nfc1709, nfcCurrent]));
+    }
+
+    [Fact]
+    public void Build_specific_and_older_but_higher_numbered_packages_stay()
+    {
+        // ThinkStation P620 (30E1): "Marvell Lan Driver - 11 (22H2)" is for build 22621 only and "- 11 (24H2)"
+        // for 26100 only, so neither replaces the other.
+        var lan22H2 = Listed("search", "mdetn005da_p620", "Networking LAN Ethernet");
+        var lan24H2 = Listed("windows", "mdetn007da_p620_24h2", "Networking LAN Ethernet");
+        Assert.Equal(2, LenovoModelCatalog.WithoutSuperseded([lan22H2, lan24H2]).Count);
+
+        // T480: the "1803 or Earlier" Ethernet driver has the higher number (12.18.9.11) but is older than the
+        // "1809 or Later" one (12.18.9.8, released later); a higher number alone must not hide the current one.
+        var old = Listed("search", "n24ry02w", "Networking LAN Ethernet");
+        var current = Listed("search", "n24rw06w", "Networking LAN Ethernet");
+        Assert.Equal(2, LenovoModelCatalog.WithoutSuperseded([old, current]).Count);
+    }
+
+    [Fact]
+    public async Task A_windows_10_only_package_is_not_listed_for_windows_11()
+    {
+        using var dir = new TempDir();
+        var bytes = await File.ReadAllBytesAsync(Fixture.PathOf("windows", "lenovo-n24ci07w_2_.xml"), TestContext.Current.CancellationToken);
+        var catalog = $"<packages><package><location>{Mobiles}n24ci07w_2_.xml</location><category>Camera and Card Reader</category></package></packages>";
+        var handler = new FakeHttpHandler()
+            .Add("https://download.lenovo.com/catalog/20L6_Win10.xml", catalog)
+            .Add("https://download.lenovo.com/catalog/20L6_Win11.xml", catalog)
+            .Add($"{Mobiles}n24ci07w_2_.xml", bytes);
+        var lenovo = Catalog(handler, dir);
+
+        var win10 = await lenovo.GetDriversAsync(T480, new CatalogOs("20L6_Win10", "Windows 10", false, 10240), null, TestContext.Current.CancellationToken);
+        var win11 = await lenovo.GetDriversAsync(T480, new CatalogOs("20L6_Win11", "Windows 11", true, 22000), null, TestContext.Current.CancellationToken);
+
+        Assert.True(Assert.Single(win10).IsFirmware); // PackageType 4, filed under the camera category
+        Assert.Empty(win11);
     }
 
     [Fact]
