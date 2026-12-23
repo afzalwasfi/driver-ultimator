@@ -1,0 +1,24 @@
+{
+   "blockdevices": [
+      {
+         "name": "sda",
+         "type": "disk",
+         "fstype": null,
+         "children": [
+            {
+               "name": "sda1",
+               "type": "part",
+               "fstype": "vfat"
+            },{
+               "name": "sda2",
+               "type": "part",
+               "fstype": "ext4"
+            }
+         ]
+      },{
+         "name": "sr0",
+         "type": "rom",
+         "fstype": null
+      }
+   ]
+}

@@ -35,7 +35,7 @@ public class LinuxSmallServicesTests
     public async Task Restore_point_runs_timeshift_through_pkexec()
     {
         var fs = new FakeFileSystem().Tool("/usr/bin/timeshift").Tool("/usr/bin/pkexec");
-        var runner = new FakeProcessRunner().On("pkexec /usr/bin/timeshift --create --comments Driver Ultimator: before driver updates --tags O", "Snapshot saved");
+        var runner = new FakeProcessRunner().On("pkexec /usr/bin/timeshift --create --comments Driver Ultimator: before driver updates --tags O --scripted", "Snapshot saved");
         var service = new LinuxRestorePointService(runner, new ListLog(), new ToolLocator(fs, null), () => false);
 
         Assert.True(service.IsSupported);
@@ -47,12 +47,57 @@ public class LinuxSmallServicesTests
     public async Task Restore_point_failure_returns_false()
     {
         var fs = new FakeFileSystem().Tool("/usr/bin/timeshift");
-        var runner = new FakeProcessRunner().On("timeshift --create --comments x --tags O", string.Empty, 1, "Snapshot device not selected");
+        var runner = new FakeProcessRunner().On("timeshift --create --comments x --tags O --scripted", string.Empty, 1, "Snapshot device not selected");
         var log = new ListLog();
         var service = new LinuxRestorePointService(runner, log, new ToolLocator(fs, null), () => true);
 
         Assert.False(await service.CreateAsync("x", TestContext.Current.CancellationToken));
         Assert.Contains(log.Lines, l => l.Contains("Snapshot device not selected", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Unconfigured_timeshift_fails_at_once_and_its_stdout_reason_is_logged()
+    {
+        // With --scripted, Timeshift does not wait for a device choice on stdin; it logs the reason and exits 1.
+        var fs = new FakeFileSystem().Tool("/usr/bin/timeshift");
+        var runner = new FakeProcessRunner().On("timeshift --create --comments x --tags O --scripted", "Select backup device:\nNo snapshot device selected\n", 1);
+        var log = new ListLog();
+        var service = new LinuxRestorePointService(runner, log, new ToolLocator(fs, null), () => true);
+
+        Assert.False(await service.CreateAsync("x", TestContext.Current.CancellationToken));
+        Assert.Contains(log.Lines, l => l.Contains("No snapshot device selected", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Lsblk_luks_container_means_disk_encryption()
+    {
+        Assert.True(DiskEncryption.LsblkShowsEncryption(Fixture.Read("linux", "lsblk-luks.json")));
+        Assert.False(DiskEncryption.LsblkShowsEncryption(Fixture.Read("linux", "lsblk-plain.json")));
+        Assert.False(DiskEncryption.LsblkShowsEncryption("lsblk: unknown column"));
+        Assert.False(DiskEncryption.LsblkShowsEncryption(string.Empty));
+    }
+
+    [Fact]
+    public async Task Crypttab_tpm2_unlock_is_detected_even_without_lsblk()
+    {
+        var fs = new FakeFileSystem().File("/etc/crypttab", "# <name> <device> <password> <options>\nluks-0b5c UUID=0b5c none tpm2-device=auto,discard\n");
+
+        var state = await DiskEncryption.DetectAsync(new FakeProcessRunner(), fs, new ToolLocator(fs, null), TestContext.Current.CancellationToken);
+
+        Assert.True(state.Encrypted);
+        Assert.True(state.TpmUnlock);
+    }
+
+    [Fact]
+    public async Task No_crypttab_and_plain_lsblk_means_no_encryption()
+    {
+        var fs = new FakeFileSystem().Tool("/usr/bin/lsblk").File("/etc/crypttab", "# none\n");
+        var runner = new FakeProcessRunner().On("lsblk -J -o NAME,TYPE,FSTYPE", Fixture.Read("linux", "lsblk-plain.json"));
+
+        var state = await DiskEncryption.DetectAsync(runner, fs, new ToolLocator(fs, null), TestContext.Current.CancellationToken);
+
+        Assert.False(state.Encrypted);
+        Assert.False(state.TpmUnlock);
     }
 
     [Fact]

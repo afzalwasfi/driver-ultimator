@@ -1,0 +1,35 @@
+{
+   "blockdevices": [
+      {
+         "name": "zram0",
+         "type": "disk",
+         "fstype": "swap"
+      },{
+         "name": "nvme0n1",
+         "type": "disk",
+         "fstype": null,
+         "children": [
+            {
+               "name": "nvme0n1p1",
+               "type": "part",
+               "fstype": "vfat"
+            },{
+               "name": "nvme0n1p2",
+               "type": "part",
+               "fstype": "ext4"
+            },{
+               "name": "nvme0n1p3",
+               "type": "part",
+               "fstype": "crypto_LUKS",
+               "children": [
+                  {
+                     "name": "luks-0b5c1d2e-4f60-4a7b-8c9d-0e1f2a3b4c5d",
+                     "type": "crypt",
+                     "fstype": "btrfs"
+                  }
+               ]
+            }
+         ]
+      }
+   ]
+}
