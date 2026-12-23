@@ -1,0 +1,312 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="platformList.xsl"?>
+<ImagePal xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<DateLastModified>Wednesday, December 16, 2026</DateLastModified>
+  <Platform DateAdded="20261216" DateLastModified="20261216">
+		<ProductName DPBCompliant="true" Id="18491280" UDPCompliant="false">HP EliteBook 850 G5 Notebook PC</ProductName>
+		<ProductName DPBCompliant="true" Id="18865639" UDPCompliant="false">HP ZBook 15u G5 Mobile Workstation</ProductName>
+		<ProductName DPBCompliant="true" Id="18865579" UDPCompliant="false">HP ZBook 14u G5 Mobile Workstation</ProductName>
+		<ProductName DPBCompliant="true" Id="18491275" UDPCompliant="false">HP EliteBook 840 G5 Notebook PC</ProductName>
+		<ProductName DPBCompliant="true" Id="19503854" UDPCompliant="false">HP EliteBook 846 G5 Notebook PC</ProductName>
+		<OS Id="4249" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>1709</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>1709</OSReleaseIdFilename>
+			<OSBuildId>16299</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>1709</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4254" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>1803</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>1803</OSReleaseIdFilename>
+			<OSBuildId>17134</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>1803</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4263" DateAdded="20261216" DateLastModifiedFromXML="20261215">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>1809</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>1809</OSReleaseIdFilename>
+			<OSBuildId>17763</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>1809</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4279" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>1903</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>1903</OSReleaseIdFilename>
+			<OSBuildId>18362</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSReleaseId>1903</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4283" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>1909</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>1909</OSReleaseIdFilename>
+			<OSBuildId>18363</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>1909</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4285" DateAdded="20261216" DateLastModifiedFromXML="20261215">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>2004</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>2004</OSReleaseIdFilename>
+			<OSBuildId>19041</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>2004</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4288" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>20H2</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>2009</OSReleaseIdFilename>
+			<OSBuildId>19042</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSReleaseId>2009</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4295" DateAdded="20261216" DateLastModifiedFromXML="20261216">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>21H1</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>21H1</OSReleaseIdFilename>
+			<OSBuildId>19043</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>2009</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4297" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>21H2</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>21H2</OSReleaseIdFilename>
+			<OSBuildId>19044</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>2009</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4308" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>22H2</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>22H2</OSReleaseIdFilename>
+			<OSBuildId>19045</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>2009</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4298" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>21H2</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>21H2</OSReleaseIdFilename>
+			<OSBuildId>22000</OSBuildId>
+			<OSDescription>Microsoft Windows 11</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>2009</OSReleaseId>
+			<IsWindows11>true</IsWindows11>
+		</OS>
+		<OS Id="4306" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>22H2</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>22H2</OSReleaseIdFilename>
+			<OSBuildId>22621</OSBuildId>
+			<OSDescription>Microsoft Windows 11</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>2009</OSReleaseId>
+			<IsWindows11>true</IsWindows11>
+		</OS>
+		<OS Id="4244" DateAdded="20261216" DateLastModifiedFromXML="20261203">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>1703</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>1703</OSReleaseIdFilename>
+			<OSBuildId>15063</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>1703</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<SystemFamily>103C_5336AN</SystemFamily>
+		<SystemID>83b2</SystemID>
+	</Platform>
+  <Platform DateAdded="20261216" DateLastModified="20261216">
+		<ProductName DPBCompliant="true" Id="19503889" UDPCompliant="false">HP EliteBook 840 G5 Healthcare Edition Notebook PC</ProductName>
+		<OS Id="4244" DateAdded="20261216" DateLastModifiedFromXML="20261128">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>1703</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>1703</OSReleaseIdFilename>
+			<OSBuildId>15063</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>1703</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4249" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>1709</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>1709</OSReleaseIdFilename>
+			<OSBuildId>16299</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSReleaseId>1709</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<SystemFamily>103C_5336AN HP EliteBook</SystemFamily>
+		<SystemID>845d</SystemID>
+	</Platform>
+  <Platform DateAdded="20261216" DateLastModified="20261216">
+		<ProductName DPBCompliant="true" Id="37999769" UDPCompliant="true">HP ProBook 450 G8 Notebook PC</ProductName>
+		<OS Id="4279" DateAdded="20261216" DateLastModifiedFromXML="20261216">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>1903</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>1903</OSReleaseIdFilename>
+			<OSBuildId>18362</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>1903</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4283" DateAdded="20261216" DateLastModifiedFromXML="20261211">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>1909</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>1909</OSReleaseIdFilename>
+			<OSBuildId>18363</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSReleaseId>1909</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<SystemFamily>103C_5336AN</SystemFamily>
+		<SystemID>87e1</SystemID>
+	</Platform>
+  <Platform DateAdded="20261216" DateLastModified="20261216">
+		<ProductName DPBCompliant="true" Id="37999769" UDPCompliant="true">HP ProBook 450 G8 Notebook PC</ProductName>
+		<OS Id="4288" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>20H2</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>2009</OSReleaseIdFilename>
+			<OSBuildId>19042</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>2009</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4308" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>22H2</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>22H2</OSReleaseIdFilename>
+			<OSBuildId>19045</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>2009</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4306" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>22H2</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>22H2</OSReleaseIdFilename>
+			<OSBuildId>22621</OSBuildId>
+			<OSDescription>Microsoft Windows 11</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>2009</OSReleaseId>
+			<IsWindows11>true</IsWindows11>
+		</OS>
+		<OS Id="4323" DateAdded="20261216" DateLastModifiedFromXML="20261216">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>24H2</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>24H2</OSReleaseIdFilename>
+			<OSBuildId>26100</OSBuildId>
+			<OSDescription>Microsoft Windows 11</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>2009</OSReleaseId>
+			<IsWindows11>true</IsWindows11>
+		</OS>
+		<OS Id="4333" DateAdded="20261216" DateLastModifiedFromXML="20261216">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>25H2</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>25H2</OSReleaseIdFilename>
+			<OSBuildId>26200</OSBuildId>
+			<OSDescription>Microsoft Windows 11</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>2009</OSReleaseId>
+			<IsWindows11>true</IsWindows11>
+		</OS>
+		<SystemFamily>103C_5336AN</SystemFamily>
+		<SystemID>8a77</SystemID>
+	</Platform>
+  <Platform DateAdded="20261216" DateLastModified="20261216">
+		<ProductName DPBCompliant="true" Id="15292434" UDPCompliant="false">HP ProOne 400 G3 Base Model 20-inch Touch All-in-One PC</ProductName>
+		<ProductName DPBCompliant="true" Id="15292440" UDPCompliant="false">HP ProOne 400 G3 20-inch Non-Touch All-in-One PC</ProductName>
+		<ProductName DPBCompliant="true" Id="17626183" UDPCompliant="false">HP ProOne 480 G3 20-inch Non-Touch All-in One PC</ProductName>
+		<OS Id="4244" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>1703</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>1703</OSReleaseIdFilename>
+			<OSBuildId>15063</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSFromCapture>0</OSFromCapture>
+			<OSReleaseId>1703</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<OS Id="4249" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>64</OSArchitecture>
+			<OSReleaseIdDisplay>1709</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>1709</OSReleaseIdFilename>
+			<OSBuildId>16299</OSBuildId>
+			<OSDescription>Microsoft Windows 10</OSDescription>
+			<OSReleaseId>1709</OSReleaseId>
+			<IsWindows11>false</IsWindows11>
+		</OS>
+		<SystemFamily>103C_53307F</SystemFamily>
+		<SystemID>82a6</SystemID>
+	</Platform>
+  <Platform DateAdded="20261216" DateLastModified="20261216">
+		<ProductName DPBCompliant="true" Id="2102217502" UDPCompliant="true">HP EliteBook Ultra 14 inch G1q Notebook AI PC</ProductName>
+		<ProductName DPBCompliant="false" Id="2102217291" UDPCompliant="false">HP OmniBook X 14 inch Laptop AI PC 14-fe0000</ProductName>
+		<ProductName DPBCompliant="false" Id="2102449242" UDPCompliant="false">HP OmniBook X 14 inch Laptop AI PC 14-fe1000</ProductName>
+		<OS Id="4321" DateAdded="20261216" DateLastModifiedFromXML="20261215">
+			<OSVersion>10.0</OSVersion>
+			<OSArchitecture>ARM64</OSArchitecture>
+			<OSReleaseIdDisplay>24H2</OSReleaseIdDisplay>
+			<OSReleaseIdFilename>24H2</OSReleaseIdFilename>
+			<OSBuildId>26100</OSBuildId>
+			<OSDescription>Microsoft Windows 11</OSDescription>
+			<OSReleaseId>2009</OSReleaseId>
+			<IsWindows11>true</IsWindows11>
+		</OS>
+		<SystemFamily>103C_5336AN HP EliteBook Ultra</SystemFamily>
+		<SystemID>8cbe</SystemID>
+	</Platform>
+</ImagePal>

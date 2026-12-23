@@ -138,6 +138,21 @@ internal sealed class HpReferenceCatalog
         return offers;
     }
 
+    /// <summary>
+    /// Every SoftPaq in the live Solutions list as a standalone offer (no device), ordered by category and
+    /// title. HP gives several live SoftPaqs the same name when they serve different hardware (an SSD
+    /// firmware per drive model, a Wi-Fi driver per chip), so each SoftPaq ID is its own package. The
+    /// version shown is the SoftPaq version, since there is no installed driver to compare with.
+    /// </summary>
+    public IReadOnlyList<DriverOffer> AllOffers(string sourceId, string sourceName) =>
+        Solutions.Values
+            .Select(s => ToOffer(s, null, null, null, sourceId, sourceName))
+            .OfType<DriverOffer>()
+            .OrderBy(o => o.Category, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(o => o.Title, StringComparer.OrdinalIgnoreCase)
+            .ThenByDescending(o => o.ReleaseDate)
+            .ToList();
+
     /// <summary>"Driver - Graphics" becomes "Graphics"; other categories are kept as HP wrote them.</summary>
     public static string NormalizeCategory(string category)
     {
@@ -151,7 +166,7 @@ internal sealed class HpReferenceCatalog
         return trimmed.Length == 0 ? "Driver" : trimmed;
     }
 
-    private static DriverOffer? ToOffer(HpSolution s, string? driverVersion, DateOnly? driverDate, string instanceId, string sourceId, string sourceName)
+    private static DriverOffer? ToOffer(HpSolution s, string? driverVersion, DateOnly? driverDate, string? instanceId, string sourceId, string sourceName)
     {
         if (string.IsNullOrWhiteSpace(s.Url) || string.IsNullOrWhiteSpace(s.Version) ||
             !Uri.TryCreate(WithScheme(s.Url), UriKind.Absolute, out var url))

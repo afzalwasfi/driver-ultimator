@@ -26,31 +26,38 @@ internal static class HpPlatformList
         foreach (var platform in platformList.Root?.Elements("Platform") ?? [])
         {
             var id = (string?)platform.Element("SystemID");
-            if (!string.Equals(id?.Trim(), systemId.Trim(), StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(id?.Trim(), systemId.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                releases.AddRange(ReleasesOf(platform));
+            }
+        }
+
+        return releases;
+    }
+
+    /// <summary>The 64-bit Windows releases listed in one <c>Platform</c> element, in the order HP lists them.</summary>
+    public static IReadOnlyList<HpOsRelease> ReleasesOf(XElement platform)
+    {
+        var releases = new List<HpOsRelease>();
+        foreach (var os in platform.Elements("OS"))
+        {
+            if (!string.Equals(((string?)os.Element("OSArchitecture"))?.Trim(), "64", StringComparison.Ordinal))
             {
                 continue;
             }
 
-            foreach (var os in platform.Elements("OS"))
+            var file = ((string?)os.Element("OSReleaseIdFilename"))?.Trim();
+            if (string.IsNullOrEmpty(file) ||
+                !int.TryParse((string?)os.Element("OSBuildId"), NumberStyles.None, CultureInfo.InvariantCulture, out var build))
             {
-                if (!string.Equals(((string?)os.Element("OSArchitecture"))?.Trim(), "64", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                var file = ((string?)os.Element("OSReleaseIdFilename"))?.Trim();
-                if (string.IsNullOrEmpty(file) ||
-                    !int.TryParse((string?)os.Element("OSBuildId"), NumberStyles.None, CultureInfo.InvariantCulture, out var build))
-                {
-                    continue;
-                }
-
-                releases.Add(new HpOsRelease(
-                    string.Equals(((string?)os.Element("IsWindows11"))?.Trim(), "true", StringComparison.OrdinalIgnoreCase),
-                    file,
-                    ((string?)os.Element("OSReleaseIdDisplay"))?.Trim() ?? file,
-                    build));
+                continue;
             }
+
+            releases.Add(new HpOsRelease(
+                string.Equals(((string?)os.Element("IsWindows11"))?.Trim(), "true", StringComparison.OrdinalIgnoreCase),
+                file,
+                ((string?)os.Element("OSReleaseIdDisplay"))?.Trim() ?? file,
+                build));
         }
 
         return releases;
