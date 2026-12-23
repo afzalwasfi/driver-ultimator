@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>Driver Ultimator</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#11845F"/>
+      <stop offset="1" stop-color="#0A5A42"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path d="M64,8 H192 A56,56 0 0 1 248,64 V192 A56,56 0 0 1 192,248 H64 A56,56 0 0 1 8,192 V64 A56,56 0 0 1 64,8 Z" fill="url(#tile)"/>
+  <path d="M64,9.5 H192 A54.5,54.5 0 0 1 246.5,64 V192 A54.5,54.5 0 0 1 192,246.5 H64 A54.5,54.5 0 0 1 9.5,192 V64 A54.5,54.5 0 0 1 64,9.5 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="3"/>
+  <path d="M64,8 H192 A56,56 0 0 1 248,64 V192 A56,56 0 0 1 192,248 H64 A56,56 0 0 1 8,192 V64 A56,56 0 0 1 64,8 Z" fill="url(#sheen)"/>
+  <path d="M78,86 V58 A4,4 0 0 1 82,54 H90 A4,4 0 0 1 94,58 V86 Z M106,86 V58 A4,4 0 0 1 110,54 H118 A4,4 0 0 1 122,58 V86 Z M134,86 V58 A4,4 0 0 1 138,54 H146 A4,4 0 0 1 150,58 V86 Z M162,86 V58 A4,4 0 0 1 166,54 H174 A4,4 0 0 1 178,58 V86 Z M78,170 V198 A4,4 0 0 0 82,202 H90 A4,4 0 0 0 94,198 V170 Z M106,170 V198 A4,4 0 0 0 110,202 H118 A4,4 0 0 0 122,198 V170 Z M134,170 V198 A4,4 0 0 0 138,202 H146 A4,4 0 0 0 150,198 V170 Z M162,170 V198 A4,4 0 0 0 166,202 H174 A4,4 0 0 0 178,198 V170 Z" fill="#F4F6F5"/>
+  <path d="M72,84 H184 A12,12 0 0 1 196,96 V160 A12,12 0 0 1 184,172 H72 A12,12 0 0 1 60,160 V140 A12,12 0 0 0 60,116 V96 A12,12 0 0 1 72,84 Z" fill="#F4F6F5"/>
+  <path d="M99,130 L119,150 L158,107" fill="none" stroke="#0B6E4F" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
