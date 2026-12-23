@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?><packages count="3">
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n2hrw08w_2_.xml</location>
+    <category>Networking LAN Ethernet</category>
+    <oslangs></oslangs>
+    <checksum type="sha256">db58234a9e8898b23ce41f7b9907c6f9660af71b9001328e6bc807be1fdf5cf9</checksum>
+  </package>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n2hdr35w_2_.xml</location>
+    <category>Display and Video Graphics</category>
+    <oslangs></oslangs>
+    <checksum type="sha256">4f7fcf860c177160d4bbaf728e3047a69c5a3fcc3d8ccc23e46812ba253f2a72</checksum>
+  </package>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n2huj60w_2_.xml</location>
+    <category>BIOS UEFI</category>
+    <oslangs></oslangs>
+    <checksum type="sha256">09a1a09dd74c6cc1de0795d295e1bfab56c62f53d0c11039e50706b1b5febd7e</checksum>
+  </package>
+</packages>

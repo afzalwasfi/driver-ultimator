@@ -49,6 +49,26 @@ internal sealed class FakeProcessRunner(Func<string, IReadOnlyList<string>, Proc
     }
 }
 
+/// <summary>Keeps log lines so tests can check what a source reported.</summary>
+internal sealed class ListLog : IAppLog
+{
+    public List<string> Lines { get; } = [];
+
+    public void Info(string message) => Add("INFO " + message);
+
+    public void Warn(string message) => Add("WARN " + message);
+
+    public void Error(string message, Exception? exception = null) => Add("ERROR " + message);
+
+    private void Add(string line)
+    {
+        lock (Lines)
+        {
+            Lines.Add(line);
+        }
+    }
+}
+
 /// <summary>A temporary folder deleted at the end of the test.</summary>
 internal sealed class TempDir : IDisposable
 {
