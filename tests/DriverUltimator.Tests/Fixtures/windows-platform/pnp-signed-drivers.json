@@ -1,0 +1,191 @@
+[
+    {
+        "DeviceId":  "ROOT\\NET\\0000",
+        "DriverVersion":  "1.3.3.0",
+        "DriverDate":  "20250806000000.******+***",
+        "DriverProviderName":  "OpenVPN, Inc",
+        "InfName":  "oem29.inf"
+    },
+    {
+        "DeviceId":  "SWD\\RADIO\\BLUETOOTH_000000000000",
+        "DriverVersion":  "10.0.19041.1",
+        "DriverDate":  "20060621000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "c_swdevice.inf"
+    },
+    {
+        "DeviceId":  "UEFI\\RES_{854BEF26-B844-4F03-8E09-B64B4B1EE21E}\\0",
+        "DriverVersion":  "1.31.0.0",
+        "DriverDate":  "20250310000000.******+***",
+        "DriverProviderName":  "HP Inc.",
+        "InfName":  "oem27.inf"
+    },
+    {
+        "DeviceId":  "ACPI\\HPQ6001\\2\u0026DABA3FF\u00260",
+        "DriverVersion":  "2.1.17.7",
+        "DriverDate":  "20251023000000.******+***",
+        "DriverProviderName":  "HP Inc.",
+        "InfName":  "oem2.inf"
+    },
+    {
+        "DeviceId":  "ACPI\\GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_142_-_INTEL(R)_CORE(TM)_I5-8250U_CPU_@_1.60GHZ\\_1",
+        "DriverVersion":  "10.0.19041.2728",
+        "DriverDate":  "20090421000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "cpu.inf"
+    },
+    {
+        "DeviceId":  "PCI\\VEN_8086\u0026DEV_15D8\u0026SUBSYS_83B2103C\u0026REV_21\\3\u002611583659\u00260\u0026FE",
+        "DriverVersion":  "12.19.2.45",
+        "DriverDate":  "20220130000000.******+***",
+        "DriverProviderName":  "Intel",
+        "InfName":  "oem22.inf"
+    },
+    {
+        "DeviceId":  "SWD\\MMDEVAPI\\{0.0.0.00000000}.{187EE252-8FB4-4531-83CE-FB076988F099}",
+        "DriverVersion":  "10.0.19041.1",
+        "DriverDate":  "20191206000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "audioendpoint.inf"
+    },
+    {
+        "DeviceId":  "HDAUDIO\\FUNC_01\u0026VEN_14F1\u0026DEV_2008\u0026SUBSYS_103C83B6\u0026REV_1001\\4\u002630C8F51A\u00260\u00260001",
+        "DriverVersion":  "10.0.19041.264",
+        "DriverDate":  "20200509000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "hdaudio.inf"
+    },
+    {
+        "DeviceId":  "ACPI\\PNP0C02\\1000",
+        "DriverVersion":  "10.0.19041.1202",
+        "DriverDate":  "20060621000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "machine.inf"
+    },
+    {
+        "DeviceId":  "SCSI\\DISK\u0026VEN_NVME\u0026PROD_SAMSUNG_MZVLB256\\5\u002684CE291\u00260\u0026000000",
+        "DriverVersion":  "10.0.19041.1865",
+        "DriverDate":  "20060621000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "disk.inf"
+    },
+    {
+        "DeviceId":  "PCI\\VEN_144D\u0026DEV_A808\u0026SUBSYS_A801144D\u0026REV_00\\4\u00269D1E66F\u00260\u002600E8",
+        "DriverVersion":  "10.0.19041.2075",
+        "DriverDate":  "20060621000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "stornvme.inf"
+    },
+    {
+        "DeviceId":  "PCI\\VEN_8086\u0026DEV_15D9\u0026SUBSYS_00008086\u0026REV_02\\000000000000000000",
+        "DriverVersion":  "17.4.78.21",
+        "DriverDate":  "20180906000000.******+***",
+        "DriverProviderName":  "Intel(R) Corporation",
+        "InfName":  "oem31.inf"
+    },
+    {
+        "DeviceId":  "{5D624F94-8850-40C3-A3FA-A4FD2080BAF3}\\VWIFIMP_WFD\\5\u002622FED48E\u00260\u002611",
+        "DriverVersion":  "10.0.19041.1",
+        "DriverDate":  "20060621000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "netvwifimp.inf"
+    },
+    {
+        "DeviceId":  "PCI\\VEN_8086\u0026DEV_24FD\u0026SUBSYS_10108086\u0026REV_78\\000000FFFF00000000",
+        "DriverVersion":  "20.70.25.2",
+        "DriverDate":  "20210622000000.******+***",
+        "DriverProviderName":  "Intel",
+        "InfName":  "oem28.inf"
+    },
+    {
+        "DeviceId":  "SWD\\DRIVERENUM\\OEM_DAL_COMPONENT\u00264\u00261FDBAE23\u00260",
+        "DriverVersion":  "1.46.2024.221",
+        "DriverDate":  "20240331000000.******+***",
+        "DriverProviderName":  "Intel",
+        "InfName":  "oem21.inf"
+    },
+    {
+        "DeviceId":  "{E436DF95-CC17-47A5-B4F6-0B0E5E2EC75D}\\SYNTP\\6\u0026183CC357\u00260\u002600",
+        "DriverVersion":  null,
+        "DriverDate":  null,
+        "DriverProviderName":  null,
+        "InfName":  null
+    },
+    {
+        "DeviceId":  "PCI\\VEN_8086\u0026DEV_9D31\u0026SUBSYS_83B2103C\u0026REV_21\\3\u002611583659\u00260\u0026A2",
+        "DriverVersion":  "10.1.5.2",
+        "DriverDate":  "19680718000000.******+***",
+        "DriverProviderName":  "INTEL",
+        "InfName":  "oem14.inf"
+    },
+    {
+        "DeviceId":  "HID\\VID_17EF\u0026PID_608D\\6\u002646E52AE\u00260\u00260000",
+        "DriverVersion":  "10.0.19041.1",
+        "DriverDate":  "20060621000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "msmouse.inf"
+    },
+    {
+        "DeviceId":  "USB\\VID_04F2\u0026PID_B5EE\u0026MI_00\\6\u002659CF145\u00260\u00260000",
+        "DriverVersion":  "5.0.8.22",
+        "DriverDate":  "20190925000000.******+***",
+        "DriverProviderName":  "SunplusIT",
+        "InfName":  "oem13.inf"
+    },
+    {
+        "DeviceId":  "BTH\\MS_BTHPAN\\6\u00262620B7E7\u00260\u00262",
+        "DriverVersion":  "10.0.19041.2846",
+        "DriverDate":  "20060621000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "bthpan.inf"
+    },
+    {
+        "DeviceId":  "USB\\VID_8087\u0026PID_0A2B\\5\u00261C80A72C\u00260\u00267",
+        "DriverVersion":  "22.140.0.4",
+        "DriverDate":  "20220422000000.******+***",
+        "DriverProviderName":  "Intel Corporation",
+        "InfName":  "oem11.inf"
+    },
+    {
+        "DeviceId":  "DISPLAY\\DEFAULT_MONITOR\\4\u002613419694\u00260\u0026UID0",
+        "DriverVersion":  "10.0.19041.1151",
+        "DriverDate":  "20060621000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "monitor.inf"
+    },
+    {
+        "DeviceId":  "PCI\\VEN_8086\u0026DEV_5917\u0026SUBSYS_83B2103C\u0026REV_07\\3\u002611583659\u00260\u002610",
+        "DriverVersion":  "10.0.19041.868",
+        "DriverDate":  "20060621000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "display.inf"
+    },
+    {
+        "DeviceId":  "ACPI_HAL\\PNP0C08\\0",
+        "DriverVersion":  "10.0.19041.1741",
+        "DriverDate":  "20060621000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "acpi.inf"
+    },
+    {
+        "DeviceId":  "ROOT\\BASICDISPLAY\\0000",
+        "DriverVersion":  "10.0.19041.1949",
+        "DriverDate":  "20060621000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "basicdisplay.inf"
+    },
+    {
+        "DeviceId":  "STORAGE\\VOLUME\\{95924C50-FEEF-11F1-ACE5-806E6F6E6963}#0000000000100000",
+        "DriverVersion":  "10.0.19041.1",
+        "DriverDate":  "20060621000000.******+***",
+        "DriverProviderName":  "Microsoft",
+        "InfName":  "volume.inf"
+    },
+    {
+        "DeviceId":  "HTREE\\ROOT\\0",
+        "DriverVersion":  null,
+        "DriverDate":  null,
+        "DriverProviderName":  null,
+        "InfName":  null
+    }
+]

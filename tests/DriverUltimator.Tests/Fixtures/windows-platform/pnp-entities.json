@@ -1,0 +1,492 @@
+[
+    {
+        "DeviceId":  "BTH\\MS_BTHPAN\\6\u00262620B7E7\u00260\u00262",
+        "Name":  "Bluetooth Device (Personal Area Network)",
+        "PnpClass":  "Net",
+        "Manufacturer":  "Microsoft",
+        "HardwareIds":  [
+                            "BTH\\MS_BTHPAN"
+                        ],
+        "CompatibleIds":  [
+
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "SWD\\DRIVERENUM\\OEM_DAL_COMPONENT\u00264\u00261FDBAE23\u00260",
+        "Name":  "Intel(R) Dynamic Application Loader Host Interface",
+        "PnpClass":  "SoftwareComponent",
+        "Manufacturer":  "Intel",
+        "HardwareIds":  [
+                            "SWC\\3C4852D6-D47B-4F46-B05E-B5EDC1AA440E"
+                        ],
+        "CompatibleIds":  [
+                              "SWC\\Generic",
+                              "SWD\\GenericRaw",
+                              "SWD\\Generic"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "ROOT\\BASICDISPLAY\\0000",
+        "Name":  "Microsoft Basic Display Driver",
+        "PnpClass":  "System",
+        "Manufacturer":  "(Standard display types)",
+        "HardwareIds":  [
+                            "ROOT\\BasicDisplay"
+                        ],
+        "CompatibleIds":  [
+
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "ACPI\\HPQ6001\\2\u0026DABA3FF\u00260",
+        "Name":  "HP Wireless Button Driver",
+        "PnpClass":  "HIDClass",
+        "Manufacturer":  "HP Inc.",
+        "HardwareIds":  [
+                            "ACPI\\VEN_HPQ\u0026DEV_6001",
+                            "ACPI\\HPQ6001",
+                            "*HPQ6001"
+                        ],
+        "CompatibleIds":  [
+
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "ROOT\\NET\\0000",
+        "Name":  "OpenVPN Data Channel Offload",
+        "PnpClass":  "Net",
+        "Manufacturer":  "OpenVPN, Inc",
+        "HardwareIds":  [
+                            "ovpn-dco"
+                        ],
+        "CompatibleIds":  [
+
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "STORAGE\\VOLUME\\{95924C50-FEEF-11F1-ACE5-806E6F6E6963}#0000000000100000",
+        "Name":  "Volume",
+        "PnpClass":  "Volume",
+        "Manufacturer":  "Microsoft",
+        "HardwareIds":  [
+                            "STORAGE\\Volume"
+                        ],
+        "CompatibleIds":  [
+
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "UEFI\\RES_{854BEF26-B844-4F03-8E09-B64B4B1EE21E}\\0",
+        "Name":  "HP Q78 System Firmware",
+        "PnpClass":  "Firmware",
+        "Manufacturer":  "HP Inc.",
+        "HardwareIds":  [
+                            "UEFI\\RES_{854bef26-b844-4f03-8e09-b64b4b1ee21e}\u0026REV_13100",
+                            "UEFI\\RES_{854bef26-b844-4f03-8e09-b64b4b1ee21e}"
+                        ],
+        "CompatibleIds":  [
+                              "UEFI\\CC_00010001",
+                              "GenFirmwareResource"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "{5D624F94-8850-40C3-A3FA-A4FD2080BAF3}\\VWIFIMP_WFD\\5\u002622FED48E\u00260\u002611",
+        "Name":  "Microsoft Wi-Fi Direct Virtual Adapter",
+        "PnpClass":  "Net",
+        "Manufacturer":  "Microsoft",
+        "HardwareIds":  [
+                            "{5d624f94-8850-40c3-a3fa-a4fd2080baf3}\\vwifimp_wfd"
+                        ],
+        "CompatibleIds":  [
+                              "{5d624f94-8850-40c3-a3fa-a4fd2080baf3}\\vwifimp_wfd"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "ACPI\\GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_142_-_INTEL(R)_CORE(TM)_I5-8250U_CPU_@_1.60GHZ\\_1",
+        "Name":  "Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz",
+        "PnpClass":  "Processor",
+        "Manufacturer":  "Intel",
+        "HardwareIds":  [
+                            "ACPI\\GenuineIntel_-_Intel64_Family_6_Model_142",
+                            "*GenuineIntel_-_Intel64_Family_6_Model_142",
+                            "ACPI\\GenuineIntel_-_Intel64_Family_6",
+                            "*GenuineIntel_-_Intel64_Family_6",
+                            "ACPI\\GenuineIntel_-_Intel64",
+                            "*GenuineIntel_-_Intel64"
+                        ],
+        "CompatibleIds":  [
+                              "ACPI\\Processor"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "{E436DF95-CC17-47A5-B4F6-0B0E5E2EC75D}\\SYNTP\\6\u0026183CC357\u00260\u002600",
+        "Name":  "SynTP_00",
+        "PnpClass":  null,
+        "Manufacturer":  null,
+        "HardwareIds":  [
+
+                        ],
+        "CompatibleIds":  [
+
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "USB\\VID_8087\u0026PID_0A2B\\5\u00261C80A72C\u00260\u00267",
+        "Name":  "Intel(R) Wireless Bluetooth(R)",
+        "PnpClass":  "Bluetooth",
+        "Manufacturer":  "Intel Corporation",
+        "HardwareIds":  [
+                            "USB\\VID_8087\u0026PID_0A2B\u0026REV_0010",
+                            "USB\\VID_8087\u0026PID_0A2B"
+                        ],
+        "CompatibleIds":  [
+                              "USB\\Class_E0\u0026SubClass_01\u0026Prot_01",
+                              "USB\\Class_E0\u0026SubClass_01",
+                              "USB\\Class_E0"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "ACPI\\PNP0C02\\1000",
+        "Name":  "Motherboard resources",
+        "PnpClass":  "System",
+        "Manufacturer":  "(Standard system devices)",
+        "HardwareIds":  [
+                            "ACPI\\VEN_PNP\u0026DEV_0C02",
+                            "ACPI\\PNP0C02",
+                            "*PNP0C02"
+                        ],
+        "CompatibleIds":  [
+
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "USB\\VID_04F2\u0026PID_B5EE\u0026MI_00\\6\u002659CF145\u00260\u00260000",
+        "Name":  "HP HD Camera",
+        "PnpClass":  "Camera",
+        "Manufacturer":  "Chicony",
+        "HardwareIds":  [
+                            "USB\\VID_04F2\u0026PID_B5EE\u0026REV_9237\u0026MI_00",
+                            "USB\\VID_04F2\u0026PID_B5EE\u0026MI_00"
+                        ],
+        "CompatibleIds":  [
+                              "USB\\Class_0e\u0026SubClass_03\u0026Prot_00",
+                              "USB\\Class_0e\u0026SubClass_03",
+                              "USB\\Class_0e"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "ACPI_HAL\\PNP0C08\\0",
+        "Name":  "Microsoft ACPI-Compliant System",
+        "PnpClass":  "System",
+        "Manufacturer":  "Microsoft",
+        "HardwareIds":  [
+                            "ACPI_HAL\\PNP0C08",
+                            "*PNP0C08"
+                        ],
+        "CompatibleIds":  [
+
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "HTREE\\ROOT\\0",
+        "Name":  null,
+        "PnpClass":  null,
+        "Manufacturer":  null,
+        "HardwareIds":  [
+
+                        ],
+        "CompatibleIds":  [
+
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "SCSI\\DISK\u0026VEN_NVME\u0026PROD_SAMSUNG_MZVLB256\\5\u002684CE291\u00260\u0026000000",
+        "Name":  "SAMSUNG MZVLB256HAHQ-000H1",
+        "PnpClass":  "DiskDrive",
+        "Manufacturer":  "(Standard disk drives)",
+        "HardwareIds":  [
+                            "SCSI\\DiskNVMe__________________SAMSUNG_MZVLB256HAHQ-000H1EXD70H1Q",
+                            "SCSI\\DiskNVMe__________________SAMSUNG_MZVLB256HAHQ-000H1",
+                            "SCSI\\DiskNVMe____SAMSUNG_MZVLB2560H1Q",
+                            "SCSI\\DiskNVMe____SAMSUNG_MZVLB256",
+                            "SCSI\\DiskNVMe____",
+                            "SCSI\\NVMe____SAMSUNG_MZVLB2560",
+                            "NVMe____SAMSUNG_MZVLB2560",
+                            "GenDisk"
+                        ],
+        "CompatibleIds":  [
+                              "SCSI\\Disk",
+                              "SCSI\\RAW",
+                              "Disk1667"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "PCI\\VEN_8086\u0026DEV_15D9\u0026SUBSYS_00008086\u0026REV_02\\000000000000000000",
+        "Name":  "Thunderbolt(TM) Controller - 15D9",
+        "PnpClass":  "System",
+        "Manufacturer":  "Intel(R) Corporation",
+        "HardwareIds":  [
+                            "PCI\\VEN_8086\u0026DEV_15D9\u0026SUBSYS_00008086\u0026REV_02",
+                            "PCI\\VEN_8086\u0026DEV_15D9\u0026SUBSYS_00008086",
+                            "PCI\\VEN_8086\u0026DEV_15D9\u0026CC_088000",
+                            "PCI\\VEN_8086\u0026DEV_15D9\u0026CC_0880"
+                        ],
+        "CompatibleIds":  [
+                              "PCI\\VEN_8086\u0026DEV_15D9\u0026REV_02",
+                              "PCI\\VEN_8086\u0026DEV_15D9",
+                              "PCI\\VEN_8086\u0026CC_088000",
+                              "PCI\\VEN_8086\u0026CC_0880",
+                              "PCI\\VEN_8086",
+                              "PCI\\CC_088000\u0026DT_0",
+                              "PCI\\CC_088000",
+                              "PCI\\CC_0880\u0026DT_0",
+                              "PCI\\CC_0880"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "HID\\VID_17EF\u0026PID_608D\\6\u002646E52AE\u00260\u00260000",
+        "Name":  "HID-compliant mouse",
+        "PnpClass":  "Mouse",
+        "Manufacturer":  "Microsoft",
+        "HardwareIds":  [
+                            "HID\\VID_17EF\u0026PID_608D\u0026REV_0100",
+                            "HID\\VID_17EF\u0026PID_608D",
+                            "HID\\VID_17EF\u0026UP:0001_U:0002",
+                            "HID_DEVICE_SYSTEM_MOUSE",
+                            "HID_DEVICE_UP:0001_U:0002",
+                            "HID_DEVICE"
+                        ],
+        "CompatibleIds":  [
+
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "PCI\\VEN_8086\u0026DEV_9D31\u0026SUBSYS_83B2103C\u0026REV_21\\3\u002611583659\u00260\u0026A2",
+        "Name":  "Mobile Intel(R) Processor Family I/O Thermal subsystem - 9D31",
+        "PnpClass":  "System",
+        "Manufacturer":  "INTEL",
+        "HardwareIds":  [
+                            "PCI\\VEN_8086\u0026DEV_9D31\u0026SUBSYS_83B2103C\u0026REV_21",
+                            "PCI\\VEN_8086\u0026DEV_9D31\u0026SUBSYS_83B2103C",
+                            "PCI\\VEN_8086\u0026DEV_9D31\u0026CC_118000",
+                            "PCI\\VEN_8086\u0026DEV_9D31\u0026CC_1180"
+                        ],
+        "CompatibleIds":  [
+                              "PCI\\VEN_8086\u0026DEV_9D31\u0026REV_21",
+                              "PCI\\VEN_8086\u0026DEV_9D31",
+                              "PCI\\VEN_8086\u0026CC_118000",
+                              "PCI\\VEN_8086\u0026CC_1180",
+                              "PCI\\VEN_8086",
+                              "PCI\\CC_118000",
+                              "PCI\\CC_1180"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "SWD\\MMDEVAPI\\{0.0.0.00000000}.{187EE252-8FB4-4531-83CE-FB076988F099}",
+        "Name":  "Speakers (2- High Definition Audio Device)",
+        "PnpClass":  "AudioEndpoint",
+        "Manufacturer":  "Microsoft",
+        "HardwareIds":  [
+                            "MMDEVAPI\\AudioEndpoints"
+                        ],
+        "CompatibleIds":  [
+                              "GenericAudioEndpoint",
+                              "SWD\\GenericRaw",
+                              "SWD\\Generic"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "PCI\\VEN_8086\u0026DEV_15D8\u0026SUBSYS_83B2103C\u0026REV_21\\3\u002611583659\u00260\u0026FE",
+        "Name":  "Intel(R) Ethernet Connection (4) I219-V",
+        "PnpClass":  "Net",
+        "Manufacturer":  "Intel",
+        "HardwareIds":  [
+                            "PCI\\VEN_8086\u0026DEV_15D8\u0026SUBSYS_83B2103C\u0026REV_21",
+                            "PCI\\VEN_8086\u0026DEV_15D8\u0026SUBSYS_83B2103C",
+                            "PCI\\VEN_8086\u0026DEV_15D8\u0026CC_020000",
+                            "PCI\\VEN_8086\u0026DEV_15D8\u0026CC_0200"
+                        ],
+        "CompatibleIds":  [
+                              "PCI\\VEN_8086\u0026DEV_15D8\u0026REV_21",
+                              "PCI\\VEN_8086\u0026DEV_15D8",
+                              "PCI\\VEN_8086\u0026CC_020000",
+                              "PCI\\VEN_8086\u0026CC_0200",
+                              "PCI\\VEN_8086",
+                              "PCI\\CC_020000",
+                              "PCI\\CC_0200"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "HDAUDIO\\FUNC_01\u0026VEN_14F1\u0026DEV_2008\u0026SUBSYS_103C83B6\u0026REV_1001\\4\u002630C8F51A\u00260\u00260001",
+        "Name":  "High Definition Audio Device",
+        "PnpClass":  "MEDIA",
+        "Manufacturer":  "Microsoft",
+        "HardwareIds":  [
+                            "HDAUDIO\\FUNC_01\u0026VEN_14F1\u0026DEV_2008\u0026SUBSYS_103C83B6\u0026REV_1001",
+                            "HDAUDIO\\FUNC_01\u0026VEN_14F1\u0026DEV_2008\u0026SUBSYS_103C83B6"
+                        ],
+        "CompatibleIds":  [
+                              "HDAUDIO\\FUNC_01\u0026CTLR_VEN_8086\u0026CTLR_DEV_9D71\u0026VEN_14F1\u0026DEV_2008\u0026REV_1001",
+                              "HDAUDIO\\FUNC_01\u0026CTLR_VEN_8086\u0026VEN_14F1\u0026DEV_2008\u0026REV_1001",
+                              "HDAUDIO\\FUNC_01\u0026VEN_14F1\u0026DEV_2008\u0026REV_1001",
+                              "HDAUDIO\\FUNC_01\u0026CTLR_VEN_8086\u0026CTLR_DEV_9D71\u0026VEN_14F1\u0026DEV_2008",
+                              "HDAUDIO\\FUNC_01\u0026CTLR_VEN_8086\u0026VEN_14F1\u0026DEV_2008",
+                              "HDAUDIO\\FUNC_01\u0026VEN_14F1\u0026DEV_2008",
+                              "HDAUDIO\\FUNC_01\u0026CTLR_VEN_8086\u0026CTLR_DEV_9D71\u0026VEN_14F1",
+                              "HDAUDIO\\FUNC_01\u0026CTLR_VEN_8086\u0026VEN_14F1",
+                              "HDAUDIO\\FUNC_01\u0026VEN_14F1",
+                              "HDAUDIO\\FUNC_01\u0026CTLR_VEN_8086\u0026CTLR_DEV_9D71",
+                              "HDAUDIO\\FUNC_01\u0026CTLR_VEN_8086",
+                              "HDAUDIO\\FUNC_01\u0026GF\u0026VEN_14F1\u0026DEV_2008\u0026SUBSYS_103C83B6\u0026REV_1001",
+                              "HDAUDIO\\FUNC_01"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "PCI\\VEN_8086\u0026DEV_5917\u0026SUBSYS_83B2103C\u0026REV_07\\3\u002611583659\u00260\u002610",
+        "Name":  "Microsoft Basic Display Adapter",
+        "PnpClass":  "Display",
+        "Manufacturer":  "(Standard display types)",
+        "HardwareIds":  [
+                            "PCI\\VEN_8086\u0026DEV_5917\u0026SUBSYS_83B2103C\u0026REV_07",
+                            "PCI\\VEN_8086\u0026DEV_5917\u0026SUBSYS_83B2103C",
+                            "PCI\\VEN_8086\u0026DEV_5917\u0026CC_030000",
+                            "PCI\\VEN_8086\u0026DEV_5917\u0026CC_0300"
+                        ],
+        "CompatibleIds":  [
+                              "PCI\\VEN_8086\u0026DEV_5917\u0026REV_07",
+                              "PCI\\VEN_8086\u0026DEV_5917",
+                              "PCI\\VEN_8086\u0026CC_030000",
+                              "PCI\\VEN_8086\u0026CC_0300",
+                              "PCI\\VEN_8086",
+                              "PCI\\CC_030000\u0026DT_9",
+                              "PCI\\CC_030000",
+                              "PCI\\CC_0300\u0026DT_9",
+                              "PCI\\CC_0300"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "PCI\\VEN_8086\u0026DEV_24FD\u0026SUBSYS_10108086\u0026REV_78\\000000FFFF00000000",
+        "Name":  "Intel(R) Dual Band Wireless-AC 8265",
+        "PnpClass":  "Net",
+        "Manufacturer":  "Intel Corporation",
+        "HardwareIds":  [
+                            "PCI\\VEN_8086\u0026DEV_24FD\u0026SUBSYS_10108086\u0026REV_78",
+                            "PCI\\VEN_8086\u0026DEV_24FD\u0026SUBSYS_10108086",
+                            "PCI\\VEN_8086\u0026DEV_24FD\u0026CC_028000",
+                            "PCI\\VEN_8086\u0026DEV_24FD\u0026CC_0280"
+                        ],
+        "CompatibleIds":  [
+                              "PCI\\VEN_8086\u0026DEV_24FD\u0026REV_78",
+                              "PCI\\VEN_8086\u0026DEV_24FD",
+                              "PCI\\VEN_8086\u0026CC_028000",
+                              "PCI\\VEN_8086\u0026CC_0280",
+                              "PCI\\VEN_8086",
+                              "PCI\\CC_028000\u0026DT_0",
+                              "PCI\\CC_028000",
+                              "PCI\\CC_0280\u0026DT_0",
+                              "PCI\\CC_0280"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "SWD\\RADIO\\BLUETOOTH_000000000000",
+        "Name":  "Bluetooth",
+        "PnpClass":  "SoftwareDevice",
+        "Manufacturer":  "Microsoft",
+        "HardwareIds":  [
+
+                        ],
+        "CompatibleIds":  [
+                              "SWD\\GenericRaw",
+                              "SWD\\Generic"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "DISPLAY\\DEFAULT_MONITOR\\4\u002613419694\u00260\u0026UID0",
+        "Name":  "Generic Non-PnP Monitor",
+        "PnpClass":  "Monitor",
+        "Manufacturer":  "(Standard monitor types)",
+        "HardwareIds":  [
+                            "MONITOR\\Default_Monitor"
+                        ],
+        "CompatibleIds":  [
+                              "*PNP09FF"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    },
+    {
+        "DeviceId":  "PCI\\VEN_144D\u0026DEV_A808\u0026SUBSYS_A801144D\u0026REV_00\\4\u00269D1E66F\u00260\u002600E8",
+        "Name":  "Standard NVM Express Controller",
+        "PnpClass":  "SCSIAdapter",
+        "Manufacturer":  "Standard NVM Express Controller",
+        "HardwareIds":  [
+                            "PCI\\VEN_144D\u0026DEV_A808\u0026SUBSYS_A801144D\u0026REV_00",
+                            "PCI\\VEN_144D\u0026DEV_A808\u0026SUBSYS_A801144D",
+                            "PCI\\VEN_144D\u0026DEV_A808\u0026CC_010802",
+                            "PCI\\VEN_144D\u0026DEV_A808\u0026CC_0108"
+                        ],
+        "CompatibleIds":  [
+                              "PCI\\VEN_144D\u0026DEV_A808\u0026REV_00",
+                              "PCI\\VEN_144D\u0026DEV_A808",
+                              "PCI\\VEN_144D\u0026CC_010802",
+                              "PCI\\VEN_144D\u0026CC_0108",
+                              "PCI\\VEN_144D",
+                              "PCI\\CC_010802\u0026DT_0",
+                              "PCI\\CC_010802",
+                              "PCI\\CC_0108\u0026DT_0",
+                              "PCI\\CC_0108"
+                          ],
+        "ConfigManagerErrorCode":  0,
+        "Present":  true
+    }
+]
