@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Avalonia;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -28,9 +30,25 @@ public sealed class ConnectorStrip : Control
     private const double EdgeHeight = 3;
     private const int PlaceholderCount = 24;
 
+    // State-change motion: each contact takes its new tone over 160 ms on a strong ease-out.
+    // When a scan lands, the contacts seat left to right; the whole wave stays under ~400 ms.
+    private const double ContactMs = 160;
+    private const double MaxStaggerMs = 30;
+    private const double WaveMs = 240;
+    private const double SeatOffset = 3;
+    private static readonly SplineEasing EaseOut = new(0.23, 1, 0.32, 1);
+
     private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _motionTimer;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
     private double _sweep;
     private bool _attached;
+
+    // Per contact: the tone it is leaving, when its change started (ms on _clock), and whether it seats.
+    private StatusTone[] _from = [];
+    private double[] _start = [];
+    private bool _seat;
+    private double _waveStart = double.NegativeInfinity;
 
     static ConnectorStrip()
     {
@@ -43,6 +61,15 @@ public sealed class ConnectorStrip : Control
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) =>
         {
             _sweep += 0.6;
+            InvalidateVisual();
+        });
+        _motionTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) =>
+        {
+            if (!IsMoving)
+            {
+                _motionTimer!.Stop();
+            }
+
             InvalidateVisual();
         });
     }
@@ -81,7 +108,11 @@ public sealed class ConnectorStrip : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsSweepingProperty || change.Property == ReduceMotionProperty)
+        if (change.Property == ContactsProperty)
+        {
+            BeginToneChange(change.GetOldValue<IReadOnlyList<StatusTone>?>(), change.GetNewValue<IReadOnlyList<StatusTone>?>());
+        }
+        else if (change.Property == IsSweepingProperty || change.Property == ReduceMotionProperty)
         {
             UpdateTimer();
         }
@@ -103,6 +134,7 @@ public sealed class ConnectorStrip : Control
         base.OnDetachedFromVisualTree(e);
         _attached = false;
         _timer.Stop();
+        _motionTimer.Stop();
     }
 
     private void UpdateTimer()
@@ -120,6 +152,56 @@ public sealed class ConnectorStrip : Control
         }
     }
 
+    private bool IsMoving =>
+        _clock.Elapsed.TotalMilliseconds < Math.Max(_waveStart + WaveMs, _start.Length == 0 ? 0 : _start.Max() + ContactMs);
+
+    /// <summary>
+    /// A new set of contacts (a scan landed, or installing began) seats left to right from blank pads.
+    /// The same set with some tones changed (a driver finished) cross-fades only the changed contacts,
+    /// and a contact already mid-change keeps going instead of restarting.
+    /// </summary>
+    private void BeginToneChange(IReadOnlyList<StatusTone>? old, IReadOnlyList<StatusTone>? next)
+    {
+        if (next is not { Count: > 0 } || ReduceMotion || !_attached)
+        {
+            _from = [];
+            _start = [];
+            _waveStart = double.NegativeInfinity;
+            return;
+        }
+
+        var now = _clock.Elapsed.TotalMilliseconds;
+        if (old is not { Count: > 0 } || old.Count != next.Count || _from.Length != next.Count)
+        {
+            var stagger = next.Count > 1 ? Math.Min(MaxStaggerMs, WaveMs / (next.Count - 1)) : 0;
+            _from = [.. Enumerable.Repeat(StatusTone.Neutral, next.Count)];
+            _start = [.. Enumerable.Range(0, next.Count).Select(i => now + (i * stagger))];
+            _seat = true;
+            _waveStart = now;
+        }
+        else
+        {
+            _seat = false;
+            for (var i = 0; i < next.Count; i++)
+            {
+                if (old[i] != next[i])
+                {
+                    _from[i] = old[i];
+                    _start[i] = now;
+                }
+            }
+        }
+
+        if (!_motionTimer.IsEnabled)
+        {
+            _motionTimer.Start();
+        }
+    }
+
+    /// <summary>0 to 1 eased progress of contact <paramref name="i"/>'s current tone change.</summary>
+    private double ProgressOf(int i, double now) =>
+        i >= _start.Length ? 1 : EaseOut.Ease(Math.Clamp((now - _start[i]) / ContactMs, 0, 1));
+
     private IBrush Brush(string key) =>
         this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush ? brush : Brushes.Gray;
 
@@ -134,9 +216,16 @@ public sealed class ConnectorStrip : Control
         var pitch = Math.Min(Pitch, width / n);
         var contactWidth = pitch * (ContactWidth / Pitch);
 
+        var now = _clock.Elapsed.TotalMilliseconds;
         if (contacts is not null && contactWidth < 3)
         {
-            RenderRuns(context, contacts, width);
+            // Folded runs reveal left to right as one wave.
+            var reveal = ReduceMotion ? 1 : EaseOut.Ease(Math.Clamp((now - _waveStart) / WaveMs, 0, 1));
+            using (context.PushClip(new Rect(0, 0, width * reveal, ContactHeight + 1)))
+            {
+                RenderRuns(context, contacts, width);
+            }
+
             return;
         }
 
@@ -144,7 +233,25 @@ public sealed class ConnectorStrip : Control
         {
             var tone = contacts?[i] ?? StatusTone.Neutral;
             var rect = new Rect((i * pitch) + ((pitch - contactWidth) / 2), 1, contactWidth, ContactHeight);
-            DrawContact(context, rect, tone);
+            var p = contacts is null || ReduceMotion ? 1 : ProgressOf(i, now);
+            if (p >= 1)
+            {
+                DrawContact(context, rect, tone);
+            }
+            else
+            {
+                // Leaving tone fades out; the new one fades in and, when seating, settles the last 3 px.
+                using (context.PushOpacity(1 - p))
+                {
+                    DrawContact(context, rect, i < _from.Length ? _from[i] : StatusTone.Neutral);
+                }
+
+                var settle = _seat ? (1 - p) * SeatOffset : 0;
+                using (context.PushOpacity(p))
+                {
+                    DrawContact(context, rect.Translate(new Vector(0, settle)), tone);
+                }
+            }
 
             if (IsSweeping && contacts is null)
             {
