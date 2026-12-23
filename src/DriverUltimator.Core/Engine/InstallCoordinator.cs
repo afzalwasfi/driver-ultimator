@@ -114,7 +114,7 @@ public sealed class InstallCoordinator(
                 file = await downloader.DownloadAsync(download, batchDir, perOffer, ct).ConfigureAwait(false);
 
                 progress?.Report(new InstallProgress(offer, InstallStage.Verifying));
-                if (signatures.IsSupported && RequiresSignature(file))
+                if (signatures.IsSupported && (RequiresSignature(file) || RunsDownloadedFile(offer.Install)))
                 {
                     var sig = signatures.Verify(file, download.ExpectedSigner);
                     if (!sig.IsValid)
@@ -163,6 +163,19 @@ public sealed class InstallCoordinator(
             || ext.Equals(".cab", StringComparison.OrdinalIgnoreCase)
             || ext.Equals(".msi", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// Install methods that start the downloaded file itself as a program. Windows runs a program whatever its
+    /// file name says (the name comes from the download URL), so these are checked even without an .exe extension.
+    /// </summary>
+    internal static bool RunsDownloadedFile(InstallSpec install) => install.Method switch
+    {
+        InstallMethod.SilentExe or InstallMethod.HpSoftPaq or InstallMethod.DellUpdatePackage or InstallMethod.NvidiaSetup => true,
+
+        // The Lenovo extract command starts the downloaded file; without one the install command may use it as data.
+        InstallMethod.LenovoPackage => !string.IsNullOrWhiteSpace(install.ExtractCommand),
+        _ => false,
+    };
 
     private static string Sanitize(string name)
     {

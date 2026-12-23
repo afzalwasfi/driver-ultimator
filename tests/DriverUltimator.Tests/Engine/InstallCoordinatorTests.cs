@@ -136,6 +136,51 @@ public class InstallCoordinatorTests
         Assert.Contains("Windows did not create a restore point. Continuing.", statuses);
     }
 
+    [Fact]
+    public async Task A_downloaded_program_is_signature_checked_whatever_its_file_name()
+    {
+        // The file name comes from the URL; Windows runs the file as a program anyway.
+        var fake = new Fake();
+        var verifier = new RejectingVerifier();
+        var coordinator = new InstallCoordinator(fake, verifier, fake, fake, NullAppLog.Instance);
+
+        var results = await coordinator.InstallAsync(
+            [Offer("pmc", "https://ftp.hp.com/pub/softpaq/download")],
+            createRestorePoint: false,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(["download"], verifier.Checked.Select(Path.GetFileName));
+        Assert.Equal(InstallStage.Failed, Assert.Single(results).Stage);
+        Assert.Equal(0, fake.Installs);
+    }
+
+    [Theory]
+    [InlineData(InstallMethod.SilentExe, null, true)]
+    [InlineData(InstallMethod.HpSoftPaq, null, true)]
+    [InlineData(InstallMethod.DellUpdatePackage, null, true)]
+    [InlineData(InstallMethod.NvidiaSetup, null, true)]
+    [InlineData(InstallMethod.LenovoPackage, "n1cx30w.exe /VERYSILENT /DIR=%PACKAGEPATH%", true)]
+    [InlineData(InstallMethod.LenovoPackage, null, false)]
+    [InlineData(InstallMethod.InfCab, null, false)]
+    [InlineData(InstallMethod.OpenUrl, null, false)]
+    public void Methods_that_start_the_download_are_known(InstallMethod method, string? extract, bool runs) =>
+        Assert.Equal(runs, InstallCoordinator.RunsDownloadedFile(new InstallSpec { Method = method, ExtractCommand = extract }));
+
+    private sealed class RejectingVerifier : ISignatureVerifier
+    {
+        public List<string> Checked { get; } = [];
+
+        public bool IsSupported => true;
+
+        public SignatureResult Verify(string filePath, string? expectedSigner)
+        {
+            Checked.Add(filePath);
+            return new SignatureResult(false, null, "not signed");
+        }
+    }
+
     private sealed class ThrowingRestorePoints : IRestorePointService
     {
         public bool IsSupported => true;
