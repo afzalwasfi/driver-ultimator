@@ -16,6 +16,7 @@ public sealed class WindowsDriverInstallerTests : IDisposable
     private readonly string _work;
     private readonly FakeRunner _runner = new();
     private readonly List<Uri> _opened = [];
+    private readonly List<TimeSpan> _waits = [];
 
     public WindowsDriverInstallerTests()
     {
@@ -28,11 +29,20 @@ public sealed class WindowsDriverInstallerTests : IDisposable
     private WindowsDriverInstaller Installer(bool browserOpens = true)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "The Windows installer is tested on Windows only.");
-        return new(_runner, NullAppLog.Instance, url =>
-        {
-            _opened.Add(url);
-            return browserOpens;
-        }, Sys);
+        return new(
+            _runner,
+            NullAppLog.Instance,
+            url =>
+            {
+                _opened.Add(url);
+                return browserOpens;
+            },
+            Sys,
+            (wait, _) =>
+            {
+                _waits.Add(wait);
+                return Task.CompletedTask;
+            });
     }
 
     private string Downloaded(string name)
@@ -102,6 +112,50 @@ public sealed class WindowsDriverInstallerTests : IDisposable
         Assert.Contains("started restarting", initiated.Message, StringComparison.Ordinal);
         Assert.Equal(InstallStage.SucceededRebootRequired, required.Stage);
         Assert.Equal("Installed. Restart your PC to finish.", required.Message);
+    }
+
+    [Fact]
+    public async Task Installer_busy_1618_is_retried_after_a_wait()
+    {
+        var file = Downloaded("setup.exe");
+        _runner.ExitCodes.Enqueue(1618);
+        _runner.ExitCodes.Enqueue(1618);
+        _runner.ExitCodes.Enqueue(0);
+
+        var result = await InstallAsync(new InstallSpec { Method = InstallMethod.SilentExe, Arguments = "/s" }, file);
+
+        Assert.Equal(InstallStage.Succeeded, result.Stage);
+        Assert.Equal(3, _runner.Calls.Count);
+        Assert.All(_runner.Calls, c => Assert.Equal(file, c.FileName));
+        Assert.Equal([WindowsDriverInstaller.BusyRetryDelay, WindowsDriverInstaller.BusyRetryDelay], _waits);
+    }
+
+    [Fact]
+    public async Task Installer_busy_1618_gives_up_after_the_last_retry()
+    {
+        for (var i = 0; i <= WindowsDriverInstaller.MaxBusyRetries + 1; i++)
+        {
+            _runner.ExitCodes.Enqueue(1618);
+        }
+
+        var result = await InstallAsync(new InstallSpec { Method = InstallMethod.DellUpdatePackage }, Downloaded("dup.exe"));
+
+        Assert.Equal(InstallStage.Failed, result.Stage);
+        Assert.Equal(WindowsDriverInstaller.MaxBusyRetries + 1, _runner.Calls.Count);
+        Assert.Contains("Another installation is already running", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Unpacking_is_not_retried_on_1618()
+    {
+        _runner.ExitCodes.Enqueue(1618);
+        var spec = new InstallSpec { Method = InstallMethod.LenovoPackage, ExtractCommand = "x.exe /EXTRACT", Arguments = "%PACKAGEPATH%\\setup.exe" };
+
+        var result = await InstallAsync(spec, Downloaded("x.exe"));
+
+        Assert.Equal(InstallStage.Failed, result.Stage);
+        Assert.Single(_runner.Calls);
+        Assert.Empty(_waits);
     }
 
     [Fact]

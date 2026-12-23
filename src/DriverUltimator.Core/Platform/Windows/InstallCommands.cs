@@ -163,6 +163,9 @@ internal static class InstallExitCodes
     public const int RebootRequired = 3010;
     public const int RebootInitiated = 1641;
 
+    /// <summary>ERROR_INSTALL_ALREADY_RUNNING: Windows Installer is busy with another installation; nothing was changed.</summary>
+    public const int InstallAlreadyRunning = 1618;
+
     /// <summary>
     /// ERROR_NOT_FOUND. HP SoftPaqs return it after a successful extract-only run (-e), because no
     /// install step ran. Seen on real SoftPaqs (e.g. sp142678): files unpacked, exit code 1168.
