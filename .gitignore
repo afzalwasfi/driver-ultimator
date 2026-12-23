@@ -430,8 +430,8 @@ test-results/
 .AppleDouble
 .LSOverride
 
-# Icon must end with two \r
-Icon
+# Folder icon files are named "Icon\r". A bare "Icon" would also ignore any file or folder named icon.
+Icon[\r]
 
 
 # Thumbnails
