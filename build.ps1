@@ -44,6 +44,8 @@ $Root = $PSScriptRoot
 $PropsFile = Join-Path $Root 'Directory.Build.props'
 $AppProject = Join-Path $Root 'src\DriverUltimator.App\DriverUltimator.App.csproj'
 $IssFile = Join-Path $Root 'installer\DriverUltimator.iss'
+$LicenseFile = Join-Path $Root 'LICENSE'
+$NoticesFile = Join-Path $Root 'THIRD-PARTY-NOTICES.txt'
 $PublishDir = Join-Path $Root 'publish\win-x64'
 $DistDir = Join-Path $Root 'dist'
 $Runtime = 'win-x64'
@@ -251,6 +253,11 @@ if (-not (Test-Path -LiteralPath $AppProject)) {
 if (-not (Test-Path -LiteralPath $IssFile)) {
     Stop-Build "Installer script not found at $IssFile."
 }
+foreach ($doc in @($LicenseFile, $NoticesFile)) {
+    if (-not (Test-Path -LiteralPath $doc)) {
+        Stop-Build "$doc not found. The packages must ship it."
+    }
+}
 
 $dotnet = Find-Dotnet
 $iscc = Find-Iscc
@@ -341,12 +348,24 @@ try {
 
     # --- 4. Portable zip ------------------------------------------------------
     Write-Step 'Creating portable zip'
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::CreateFromDirectory(
         $PublishDir,
         $zipPath,
         [System.IO.Compression.CompressionLevel]::Optimal,
         $false)
+    # The licenses go next to the exe, as the installer does.
+    $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Update)
+    try {
+        foreach ($doc in @(@($LicenseFile, 'LICENSE.txt'), @($NoticesFile, 'THIRD-PARTY-NOTICES.txt'))) {
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $zip, $doc[0], $doc[1], [System.IO.Compression.CompressionLevel]::Optimal)
+        }
+    }
+    finally {
+        $zip.Dispose()
+    }
 
     # --- 5. Checksums ---------------------------------------------------------
     Write-Step 'Writing SHA256SUMS-windows.txt'

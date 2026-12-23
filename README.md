@@ -223,6 +223,6 @@ Ideas and bug reports are welcome in [Issues](https://github.com/afzalwasfi/driv
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The app includes Avalonia, SkiaSharp, the IBM Plex Sans font and other open-source components, credited in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 Made by [afzalwasfi](https://github.com/afzalwasfi)
