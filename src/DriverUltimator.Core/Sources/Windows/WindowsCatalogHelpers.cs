@@ -58,6 +58,47 @@ internal static class WindowsCatalogHelpers
         _ => a.CompareTo(b),
     };
 
-    public static Uri? TryUri(string? text) =>
-        !string.IsNullOrWhiteSpace(text) && Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) ? uri : null;
+    /// <summary>
+    /// Vendor download hosts that serve the same files over HTTPS (each checked by hand), so a plain http link
+    /// from a catalog is upgraded instead of fetched in the clear. download.windowsupdate.com is not here: it has
+    /// no working HTTPS.
+    /// </summary>
+    private static readonly HashSet<string> HttpsDownloadHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "downloads.dell.com",
+        "dl.dell.com",
+        "ftp.hp.com",
+        "ftp.ext.hp.com",
+        "download.lenovo.com",
+        "us.download.nvidia.com",
+        "international.download.nvidia.com",
+        "catalog.s.download.windowsupdate.com",
+    };
+
+    /// <summary>
+    /// Parses a web address from a catalog. Only http and https are accepted, so a catalog can never hand the app
+    /// a file:, UNC, javascript: or other link that opening or downloading would treat as something else (and on
+    /// Linux "/path" would otherwise parse as a file address). Known vendor download hosts are moved to https.
+    /// </summary>
+    public static Uri? TryUri(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || !Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri))
+        {
+            return null;
+        }
+
+        if (uri.Scheme == Uri.UriSchemeHttps)
+        {
+            return uri;
+        }
+
+        if (uri.Scheme != Uri.UriSchemeHttp || string.IsNullOrEmpty(uri.Host))
+        {
+            return null;
+        }
+
+        return HttpsDownloadHosts.Contains(uri.Host) && uri.IsDefaultPort
+            ? new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri
+            : uri;
+    }
 }

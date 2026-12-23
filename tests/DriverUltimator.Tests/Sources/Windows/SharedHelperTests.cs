@@ -77,6 +77,242 @@ public class CatalogCacheTests
         var cache = new CatalogCache(new HttpClient(new FakeHttpHandler()), dir.Path);
         Assert.Throws<ArgumentException>(() => cache.PathFor(Path.Combine("..", "evil.txt")));
     }
+
+    [Fact]
+    public void Cache_keys_cannot_escape_into_a_folder_that_differs_only_in_case()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Only Linux file systems are case-sensitive here.");
+        using var dir = new TempDir();
+        var root = Path.Combine(dir.Path, "cache");
+        var cache = new CatalogCache(new HttpClient(new FakeHttpHandler()), root);
+
+        Assert.Throws<ArgumentException>(() => cache.PathFor(Path.Combine("..", "CACHE", "evil.txt")));
+    }
+
+    [Fact]
+    public async Task An_empty_cached_file_is_downloaded_again()
+    {
+        using var dir = new TempDir();
+        await File.WriteAllBytesAsync(Path.Combine(dir.Path, "a.xml"), [], TestContext.Current.CancellationToken);
+        var handler = new FakeHttpHandler().Add("https://example.test/a.xml", "<a/>");
+        var cache = new CatalogCache(new HttpClient(handler), dir.Path);
+
+        var path = await cache.GetFileAsync(new Uri("https://example.test/a.xml"), "a.xml", TestContext.Current.CancellationToken);
+
+        Assert.Single(handler.Requests);
+        Assert.Equal("<a/>", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_copy_dated_hours_in_the_future_is_not_trusted()
+    {
+        using var dir = new TempDir();
+        var now = DateTimeOffset.UtcNow;
+        var cached = Path.Combine(dir.Path, "a.xml");
+        await File.WriteAllTextAsync(cached, "<old/>", TestContext.Current.CancellationToken);
+        File.SetLastWriteTimeUtc(cached, now.UtcDateTime.AddHours(20));
+        var handler = new FakeHttpHandler().Add("https://example.test/a.xml", "<a/>");
+        var cache = new CatalogCache(new HttpClient(handler), dir.Path, new FixedClock(now));
+
+        await cache.GetFileAsync(new Uri("https://example.test/a.xml"), "a.xml", TestContext.Current.CancellationToken);
+
+        Assert.Single(handler.Requests);
+        Assert.Equal("<a/>", await File.ReadAllTextAsync(cached, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_download_by_another_process_does_not_block_this_one()
+    {
+        using var dir = new TempDir();
+        var handler = new FakeHttpHandler().Add("https://example.test/a.xml", "<a/>");
+        var cache = new CatalogCache(new HttpClient(handler), dir.Path);
+
+        // The other copy of the app holds its temporary file open without sharing.
+        await using (new FileStream(Path.Combine(dir.Path, "a.xml.partial"), FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            var path = await cache.GetFileAsync(new Uri("https://example.test/a.xml"), "a.xml", TestContext.Current.CancellationToken);
+            Assert.Equal("<a/>", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+        }
+    }
+
+    [Fact]
+    public async Task An_expired_copy_is_revalidated_with_its_etag_instead_of_downloaded_again()
+    {
+        using var dir = new TempDir();
+        var handler = new EtagHandler("\"v1\"", "<a/>");
+        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var cache = new CatalogCache(new HttpClient(handler), dir.Path, clock);
+        var url = new Uri("https://example.test/a.xml");
+
+        var path = await cache.GetFileAsync(url, "a.xml", TestContext.Current.CancellationToken);
+        clock.Now = clock.Now.AddHours(25);
+        Assert.False(cache.IsFresh(path));
+        var again = await cache.GetFileAsync(url, "a.xml", TestContext.Current.CancellationToken);
+
+        Assert.Equal(path, again);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal("\"v1\"", Assert.Single(handler.Requests[1].Headers.IfNoneMatch).Tag);
+        Assert.Equal(1, handler.FullResponses);
+        Assert.Equal("<a/>", await File.ReadAllTextAsync(again, TestContext.Current.CancellationToken));
+        Assert.True(cache.IsFresh(again));
+    }
+
+    [Fact]
+    public async Task A_not_modified_answer_for_a_damaged_copy_falls_back_to_a_full_download()
+    {
+        using var dir = new TempDir();
+        var handler = new EtagHandler("\"v1\"", "<a/>");
+        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var cache = new CatalogCache(new HttpClient(handler), dir.Path, clock);
+        var url = new Uri("https://example.test/a.xml");
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("<a/>")));
+
+        var path = await cache.GetFileAsync(url, "a.xml", TestContext.Current.CancellationToken, hash);
+        await File.WriteAllTextAsync(path, "<damaged", TestContext.Current.CancellationToken);
+        clock.Now = clock.Now.AddHours(25);
+        await cache.GetFileAsync(url, "a.xml", TestContext.Current.CancellationToken, hash);
+
+        Assert.Equal(2, handler.FullResponses);
+        Assert.Equal("<a/>", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Per_file_locks_are_dropped_once_nobody_needs_them()
+    {
+        using var dir = new TempDir();
+        var handler = new FakeHttpHandler();
+        for (var i = 0; i < 50; i++)
+        {
+            handler.Add($"https://example.test/m{i}.xml", "<m/>");
+        }
+
+        var cache = new CatalogCache(new HttpClient(handler), dir.Path);
+        var keys = Enumerable.Range(0, 50).Select(i => $"lenovo/m{i}.xml").ToList();
+
+        await Task.WhenAll(keys.Select((k, i) => cache.GetFileAsync(new Uri($"https://example.test/m{i}.xml"), k, TestContext.Current.CancellationToken)));
+        await Task.WhenAll(keys.Select((k, i) => cache.GetFileAsync(new Uri($"https://example.test/m{i}.xml"), k, TestContext.Current.CancellationToken)));
+
+        Assert.Equal(50, handler.Requests.Count);
+        Assert.Equal(0, CatalogCache.LocksHeldUnder(dir.Path));
+    }
+
+    [Fact]
+    public async Task Invalidate_makes_the_next_request_download_again()
+    {
+        using var dir = new TempDir();
+        var handler = new FakeHttpHandler().Add("https://example.test/a.xml", "<a/>");
+        var cache = new CatalogCache(new HttpClient(handler), dir.Path);
+        var url = new Uri("https://example.test/a.xml");
+
+        await cache.GetFileAsync(url, "a.xml", TestContext.Current.CancellationToken);
+        await cache.InvalidateAsync("a.xml", TestContext.Current.CancellationToken);
+        await cache.GetFileAsync(url, "a.xml", TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Pruning_deletes_unused_catalogs_and_stale_temporary_files_but_nothing_else()
+    {
+        using var dir = new TempDir();
+        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var handler = new FakeHttpHandler().Add("https://example.test/old.xml", "<old/>").Add("https://example.test/new.xml", "<new/>");
+        var cache = new CatalogCache(new HttpClient(handler), dir.Path, clock);
+        var old = await cache.GetFileAsync(new Uri("https://example.test/old.xml"), "lenovo/old.xml", TestContext.Current.CancellationToken);
+        var recent = await cache.GetFileAsync(new Uri("https://example.test/new.xml"), "lenovo/new.xml", TestContext.Current.CancellationToken);
+        File.SetLastWriteTimeUtc(old, clock.Now.UtcDateTime.AddDays(-40));
+        var extracted = Path.Combine(dir.Path, "hp", "extracted", "platformList", "platformList.xml");
+        Directory.CreateDirectory(Path.GetDirectoryName(extracted)!);
+        await File.WriteAllTextAsync(extracted, "<x/>", TestContext.Current.CancellationToken);
+        File.SetLastWriteTimeUtc(extracted, clock.Now.UtcDateTime.AddYears(-3));
+        var partial = Path.Combine(dir.Path, "lenovo", "gone.xml.0123.partial");
+        await File.WriteAllTextAsync(partial, "<g", TestContext.Current.CancellationToken);
+        File.SetLastWriteTimeUtc(partial, clock.Now.UtcDateTime.AddHours(-3));
+
+        var deleted = cache.Prune();
+
+        Assert.Equal(2, deleted);
+        Assert.False(File.Exists(old));
+        Assert.False(File.Exists(old + CatalogCache.MetaSuffix));
+        Assert.False(File.Exists(partial));
+        Assert.True(File.Exists(recent));
+        Assert.True(File.Exists(extracted));
+    }
+
+    [Fact]
+    public async Task Pruning_keeps_the_total_under_the_cap_by_deleting_expired_catalogs_first()
+    {
+        using var dir = new TempDir();
+        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var handler = new FakeHttpHandler();
+        for (var i = 0; i < 4; i++)
+        {
+            handler.Add($"https://example.test/{i}.xml", new byte[1000]);
+        }
+
+        var cache = new CatalogCache(new HttpClient(handler), dir.Path, clock);
+        var paths = new List<string>();
+        for (var i = 0; i < 4; i++)
+        {
+            paths.Add(await cache.GetFileAsync(new Uri($"https://example.test/{i}.xml"), $"{i}.xml", TestContext.Current.CancellationToken));
+            File.SetLastWriteTimeUtc(paths[i], clock.Now.UtcDateTime.AddDays(-4 + i));
+        }
+
+        // 0, 1 and 2 have expired, 3 is fresh; only 2500 bytes may stay.
+        File.SetLastWriteTimeUtc(paths[3], clock.Now.UtcDateTime.AddHours(-1));
+        cache.Prune(TimeSpan.FromDays(30), maxTotalBytes: 2500);
+
+        Assert.Equal([false, false, true, true], paths.Select(File.Exists));
+    }
+
+    /// <summary>Answers with an ETag, and 304 when the request names it.</summary>
+    private sealed class EtagHandler(string etag, string body) : HttpMessageHandler
+    {
+        public List<HttpRequestMessage> Requests { get; } = [];
+
+        public int FullResponses { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            if (request.Headers.IfNoneMatch.Any(t => t.Tag == etag))
+            {
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotModified));
+            }
+
+            FullResponses++;
+            var response = new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) };
+            response.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue(etag);
+            return Task.FromResult(response);
+        }
+    }
+}
+
+public class TryUriTests
+{
+    [Theory]
+    [InlineData("https://downloads.dell.com/a.exe", true)]
+    [InlineData(" http://www.hp.com/notes.html ", true)]
+    [InlineData("file:///C:/Windows/System32/calc.exe", false)]
+    [InlineData(@"\\server\share\setup.exe", false)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("ms-settings:windowsupdate", false)]
+    [InlineData("/downloads/a.exe", false)]
+    [InlineData("", false)]
+    public void Only_web_addresses_are_accepted(string text, bool accepted) =>
+        Assert.Equal(accepted, WindowsCatalogHelpers.TryUri(text) is not null);
+
+    [Theory]
+    [InlineData("http://downloads.dell.com/FOLDER1/a.exe", "https://downloads.dell.com/FOLDER1/a.exe")]
+    [InlineData("http://ftp.hp.com/pub/softpaq/sp1.exe", "https://ftp.hp.com/pub/softpaq/sp1.exe")]
+    [InlineData("HTTP://Download.Lenovo.com/pccbbs/x.exe?a=1", "https://download.lenovo.com/pccbbs/x.exe?a=1")]
+    [InlineData("http://us.download.nvidia.com/Windows/1.exe", "https://us.download.nvidia.com/Windows/1.exe")]
+    [InlineData("http://catalog.s.download.windowsupdate.com/d/a.cab", "https://catalog.s.download.windowsupdate.com/d/a.cab")]
+    [InlineData("http://download.windowsupdate.com/d/a.cab", "http://download.windowsupdate.com/d/a.cab")]
+    [InlineData("http://www.hqdvdrup02.nvidia.com/gfe", "http://www.hqdvdrup02.nvidia.com/gfe")]
+    [InlineData("http://downloads.dell.com:8080/a.exe", "http://downloads.dell.com:8080/a.exe")]
+    public void Plain_http_links_to_vendor_download_hosts_become_https(string text, string expected) =>
+        Assert.Equal(expected, WindowsCatalogHelpers.TryUri(text)!.AbsoluteUri);
 }
 
 public class CabExtractorTests
