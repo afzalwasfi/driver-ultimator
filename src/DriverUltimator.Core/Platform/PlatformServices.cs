@@ -19,7 +19,10 @@ public sealed record PlatformServices(
 {
     public ScanEngine CreateScanEngine() => new(SystemInfo, Inventory, Sources, Log);
 
-    public InstallCoordinator CreateInstallCoordinator() => new(Downloader, Signatures, Installer, RestorePoints, Log);
+    public InstallCoordinator CreateInstallCoordinator() => new(Downloader, Signatures, Installer, RestorePoints, Log, BitLocker);
+
+    /// <summary>Pauses BitLocker before firmware updates. A no-op where there is no BitLocker (Linux, the demo).</summary>
+    public IBitLockerService BitLocker { get; init; } = NoBitLockerService.Instance;
 
     /// <summary>Search by PC model or device. Null where search isn't offered (Linux, whose drivers come from packages).</summary>
     public DriverFinder? Finder { get; init; }
