@@ -50,6 +50,9 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _upToDateExpanded;
     private string? _lastInstallStatus;
 
+    /// <summary>The user chose "Stop after this driver" during the current install.</summary>
+    private bool _stopRequested;
+
     public MainViewModel(PlatformServices? services, Exception? startupError, IAppLog log, SettingsStore settingsStore, bool isDemo)
     {
         _services = services;
@@ -441,6 +444,7 @@ public sealed partial class MainViewModel : ObservableObject
             // Change the button before cancelling: work can finish inside Cancel(), and its state must win.
             if (Phase == AppPhase.Installing)
             {
+                _stopRequested = true;
                 PrimaryText = "Stopping after this driver";
                 IsPrimaryEnabled = false;
             }
@@ -825,6 +829,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         _lastInstallStatus = null;
+        _stopRequested = false;
         Phase = AppPhase.Installing;
         IsProgressVisible = true;
         OverallProgress = 0;
@@ -889,7 +894,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void OnInstallProgress(InstallProgress p)
     {
-        if (_installMap.TryGetValue(p.Offer, out var row) && row.Apply(p))
+        if (_installMap.TryGetValue(p.Offer, out var row) && row.Apply(p, _stopRequested))
         {
             UpdateInstallHero();
             InstallProgressed?.Invoke();

@@ -128,6 +128,22 @@ public class FindViewModelTests
     }
 
     [Fact]
+    public async Task Firmware_a_catalog_files_as_a_driver_is_grouped_as_firmware_and_never_selected()
+    {
+        var (vm, catalog, _) = Create();
+        catalog.Drivers = [AppTest.Offer("Intel WLAN Driver"), AppTest.Offer("Intel Management Engine Firmware")];
+        await vm.SearchAsync("EliteBook");
+        await vm.OpenFirstModelAsync();
+
+        vm.SelectAllDriversCommand.Execute(null);
+
+        var me = vm.Items.OfType<FoundDriverViewModel>().Single(r => r.Title == "Intel Management Engine Firmware");
+        Assert.False(me.IsSelected);
+        Assert.Equal(1, vm.SelectedCount);
+        Assert.Contains(vm.Items.OfType<GroupHeaderViewModel>(), h => h.Title == "Firmware and BIOS");
+    }
+
+    [Fact]
     public async Task Download_saves_the_selected_drivers_and_says_where()
     {
         using var dir = new TempDir();

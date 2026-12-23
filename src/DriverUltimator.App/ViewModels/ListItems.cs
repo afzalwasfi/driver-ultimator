@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DriverUltimator.App.Controls;
@@ -31,6 +32,19 @@ public sealed partial class GroupHeaderViewModel(string title, int count, bool c
 
     [RelayCommand]
     private void Toggle() => IsExpanded = !IsExpanded;
+}
+
+/// <summary>
+/// Firmware is never selected for you. Catalogs sometimes file firmware as a driver (Lenovo has listed
+/// Management Engine firmware that way), so the title is checked as well as the flag.
+/// </summary>
+public static partial class FirmwareNames
+{
+    public static bool LooksLikeFirmware(DriverOffer offer) =>
+        offer.IsFirmware || FirmwareWords().IsMatch(offer.Title) || FirmwareWords().IsMatch(offer.Category);
+
+    [GeneratedRegex(@"\b(firmware|bios|uefi|thunderbolt\s+nvm|embedded\s+controller)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FirmwareWords();
 }
 
 /// <summary>One quiet line per driver source at the foot of the list.</summary>
@@ -86,7 +100,7 @@ public sealed partial class DriverRowViewModel : ObservableObject
         }
 
         OtherSources = [.. report.OtherOffers.Select(o => $"{o.SourceName} also offers version {o.Version}{Released(o, ", released ")}.")];
-        IsSelected = Offer is not null && !Offer.IsFirmware;
+        IsSelected = Offer is not null && !FirmwareNames.LooksLikeFirmware(Offer);
         InstallNote = installed is null || report.Device.UsesGenericDriver ? "New driver" : $"Replaces {installed}";
         Tone = BaseTone;
         StatusText = BaseStatusText;
@@ -104,7 +118,7 @@ public sealed partial class DriverRowViewModel : ObservableObject
         PrimaryVersion = offer.Version;
         SecondaryVersion = offer.IsFirmware ? "Firmware update" : "System update";
         OtherSources = [];
-        IsSelected = !offer.IsFirmware;
+        IsSelected = !FirmwareNames.LooksLikeFirmware(offer);
         InstallNote = SecondaryVersion;
         Tone = BaseTone;
         StatusText = BaseStatusText;
@@ -231,13 +245,16 @@ public sealed partial class DriverRowViewModel : ObservableObject
     /// Applies a progress report. Stages only move forward: a late download report that arrives
     /// after "Installing" is ignored.
     /// </summary>
-    public bool Apply(InstallProgress progress)
+    public bool Apply(InstallProgress progress, bool stopRequested = false)
     {
         if (IsTerminal || Rank(progress.Stage) < Rank(Stage))
         {
             return false;
         }
 
+        // Skipped after a stop, while still queued, means never reached. Otherwise the installer ran and
+        // changed nothing (a shared package reports straight to its other queued rows, so both are needed).
+        var notReached = stopRequested && Stage == InstallStage.Queued;
         Stage = progress.Stage;
         StageIndeterminate = progress.Fraction is null || progress.Stage != InstallStage.Downloading;
         StageFraction = progress.Fraction ?? 0;
@@ -257,6 +274,13 @@ public sealed partial class DriverRowViewModel : ObservableObject
         {
             ResultDetail = string.IsNullOrWhiteSpace(progress.Message) ? "The installer reported a problem. Details are in the log." : progress.Message;
         }
+        else if (progress.Stage == InstallStage.Skipped && notReached)
+        {
+            // Never downloaded or run: installing stopped first.
+            IsNotStarted = true;
+            (Tone, StatusText) = (StatusTone.NoDriver, "Not started");
+            ResultDetail = string.IsNullOrWhiteSpace(progress.Message) ? NotStartedDetail : progress.Message;
+        }
         else if (progress.Stage == InstallStage.Skipped)
         {
             // The summary says "the reason is below", so keep the installer's reason.
@@ -274,9 +298,11 @@ public sealed partial class DriverRowViewModel : ObservableObject
             Stage = InstallStage.Skipped;
             Tone = StatusTone.NoDriver;
             StatusText = "Not started";
-            ResultDetail = "Installing stopped before this driver.";
+            ResultDetail = NotStartedDetail;
         }
     }
+
+    private const string NotStartedDetail = "Not installed: installing stopped before this driver.";
 
     [RelayCommand]
     private void ToggleExpand() => IsExpanded = !IsExpanded;

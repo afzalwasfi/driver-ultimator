@@ -520,9 +520,9 @@ public sealed partial class FindViewModel : ObservableObject
                 return;
             }
 
-            var drivers = offers.Where(o => !o.IsFirmware).OrderBy(o => o.Category, StringComparer.CurrentCultureIgnoreCase)
+            var drivers = offers.Where(o => !FirmwareNames.LooksLikeFirmware(o)).OrderBy(o => o.Category, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(o => o.Title, StringComparer.CurrentCultureIgnoreCase).Select(o => NewRow(o, selected: true)).ToList();
-            var firmware = offers.Where(o => o.IsFirmware).OrderBy(o => o.Title, StringComparer.CurrentCultureIgnoreCase)
+            var firmware = offers.Where(FirmwareNames.LooksLikeFirmware).OrderBy(o => o.Title, StringComparer.CurrentCultureIgnoreCase)
                 .Select(o => NewRow(o, selected: false)).ToList();
 
             var items = new List<object>();
@@ -590,7 +590,7 @@ public sealed partial class FindViewModel : ObservableObject
     [RelayCommand]
     private void SelectAllDrivers()
     {
-        foreach (var row in _drivers.Where(d => !d.Offer.IsFirmware))
+        foreach (var row in _drivers.Where(d => !FirmwareNames.LooksLikeFirmware(d.Offer)))
         {
             row.IsSelected = true;
         }
