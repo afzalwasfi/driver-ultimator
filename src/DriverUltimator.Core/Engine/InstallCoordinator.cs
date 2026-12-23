@@ -42,7 +42,7 @@ public sealed class InstallCoordinator(
         // One vendor package often covers several devices (e.g. a chipset utility for 7 controllers).
         // Install each package once and report the same result for every device it covers.
         var done = new Dictionary<string, InstallResult>(StringComparer.OrdinalIgnoreCase);
-        foreach (var offer in offers)
+        foreach (var offer in InstallOrder.Sort(offers))
         {
             ct.ThrowIfCancellationRequested();
             var key = PackageKey(offer);

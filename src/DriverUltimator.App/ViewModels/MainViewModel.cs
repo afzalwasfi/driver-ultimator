@@ -781,8 +781,8 @@ public sealed partial class MainViewModel : ObservableObject
             // A package that covers several devices (e.g. a chipset utility) is passed as one
             // batch, so it downloads and installs once and every covered row gets the result.
             // The token is checked only between packages; the running one always finishes.
-            var packages = rows
-                .Select(r => r.Offer!)
+            // Chipset first, graphics next, network drivers last (see InstallOrder).
+            var packages = InstallOrder.Sort(rows.Select(r => r.Offer!))
                 .GroupBy(InstallCoordinator.PackageKey, StringComparer.OrdinalIgnoreCase)
                 .Select(g => g.ToList())
                 .ToList();

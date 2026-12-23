@@ -53,8 +53,10 @@ public class InstallCoordinatorTests
 
         var results = await coordinator.InstallAsync(offers, createRestorePoint: false, null, null, TestContext.Current.CancellationToken);
 
-        Assert.Equal(InstallStage.Failed, results[0].Stage);
-        Assert.Equal(InstallStage.Succeeded, results[1].Stage);
+        // Network drivers install last, so the chipset result comes first.
+        Assert.Equal(InstallStage.Succeeded, results.Single(r => r.Offer.DeviceInstanceId == "pmc").Stage);
+        Assert.Equal(InstallStage.Failed, results.Single(r => r.Offer.DeviceInstanceId == "wifi").Stage);
+        Assert.Equal(["pmc", "wifi"], results.Select(r => r.Offer.DeviceInstanceId));
     }
 
     private sealed class Fake : IDownloader, ISignatureVerifier, IDriverInstaller, IRestorePointService
