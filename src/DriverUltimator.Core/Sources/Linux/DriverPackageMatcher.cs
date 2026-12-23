@@ -15,11 +15,13 @@ internal static class DriverPackageMatcher
         "linux", "linux-lts", "linux-zen", "linux-hardened",
     };
 
-    private static readonly string[] KernelPrefixes = ["linux-image-", "linux-generic", "linux-modules-"];
+    // linux-headers-* go with the kernel: without them DKMS cannot rebuild NVIDIA and other modules for it.
+    private static readonly string[] KernelPrefixes = ["linux-image-", "linux-generic", "linux-modules-", "linux-headers-"];
 
+    // Debian/Ubuntu, Fedora, Arch, then openSUSE names.
     private static readonly HashSet<string> MicrocodeExact = new(StringComparer.Ordinal)
     {
-        "intel-microcode", "amd64-microcode", "microcode_ctl", "intel-ucode", "amd-ucode",
+        "intel-microcode", "amd64-microcode", "microcode_ctl", "intel-ucode", "amd-ucode", "ucode-intel", "ucode-amd",
     };
 
     /// <summary>True for packages this app should offer to update.</summary>
@@ -52,13 +54,18 @@ internal static class DriverPackageMatcher
             return "Firmware";
         }
 
-        if (name.StartsWith("mesa", StringComparison.Ordinal)
+        // openSUSE spells Mesa with a capital M (Mesa, Mesa-dri, Mesa-libGL1); Arch and openSUSE
+        // name X.Org drivers xf86-video-*; RPM Fusion ships the NVIDIA kernel module as akmod/kmod-nvidia.
+        if (name.StartsWith("mesa", StringComparison.OrdinalIgnoreCase)
             || name.Contains("-mesa", StringComparison.Ordinal)
             || name == "nvidia"
             || name.StartsWith("nvidia-", StringComparison.Ordinal)
             || name.StartsWith("libnvidia-", StringComparison.Ordinal)
             || name.StartsWith("xserver-xorg-video-", StringComparison.Ordinal)
-            || name.StartsWith("xorg-x11-drv-", StringComparison.Ordinal))
+            || name.StartsWith("xorg-x11-drv-", StringComparison.Ordinal)
+            || name.StartsWith("xf86-video-", StringComparison.Ordinal)
+            || name.StartsWith("akmod-nvidia", StringComparison.Ordinal)
+            || name.StartsWith("kmod-nvidia", StringComparison.Ordinal))
         {
             return "Graphics";
         }

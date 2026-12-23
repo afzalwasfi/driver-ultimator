@@ -57,6 +57,18 @@ public class PackageManagerSourceTests
     }
 
     [Fact]
+    public async Task Dnf5_upgrades_heading_does_not_swallow_the_first_package()
+    {
+        // dnf5 5.2 prints the rows alone; newer dnf5 prints an "Upgrades" heading first.
+        var runner = new FakeProcessRunner().On("dnf -q check-update", Fixture.Read("linux", "dnf5-check-upgrade.txt"), exitCode: 100);
+
+        var offers = await Source(runner, "dnf").FindOffersAsync(LinuxTestSystems.Ubuntu, [], null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["amd-gpu-firmware", "kernel", "kernel-core", "mesa-dri-drivers"], offers.Select(o => o.Title));
+        Assert.Equal("20241210-1.fc41", offers[0].Version);
+    }
+
+    [Fact]
     public async Task Dnf_exit_code_0_means_nothing_to_update()
     {
         var runner = new FakeProcessRunner().On("dnf -q check-update", string.Empty);
@@ -83,6 +95,45 @@ public class PackageManagerSourceTests
         Assert.Equal(["kernel-default", "kernel-firmware-intel"], offers.Select(o => o.Title));
         Assert.Equal("6.4.0-150600.23.30.1", offers[0].Version);
         Assert.Equal(["zypper", "--non-interactive", "update", "kernel-default"], offers[0].Install.Command);
+        Assert.Equal([0, 106], offers[0].Install.SuccessExitCodes);
+        Assert.Equal([102], offers[0].Install.RebootExitCodes);
+    }
+
+    [Fact]
+    public async Task Zypper_exit_106_still_lists_the_repositories_it_could_read()
+    {
+        var runner = new FakeProcessRunner().On(
+            "zypper -q list-updates",
+            Fixture.Read("linux", "zypper-list-updates.txt"),
+            exitCode: 106,
+            stderr: "Repository 'NVIDIA' is invalid.\nSome of the repositories have not been refreshed because of an error.");
+        var log = new ListLog();
+        var fs = new FakeFileSystem().Tool("/usr/bin/zypper");
+
+        var offers = await new PackageManagerSource(runner, log, new ToolLocator(fs, null)).FindOffersAsync(LinuxTestSystems.Ubuntu, [], null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["kernel-default", "kernel-firmware-intel"], offers.Select(o => o.Title));
+        Assert.Contains(log.Lines, l => l.StartsWith("WARN zypper skipped a repository", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Ignored_pacman_packages_are_left_out_like_checkupdates_does()
+    {
+        var packages = UpgradableListParsers.ParsePacman("linux 6.12.1.arch1-1 -> 6.12.4.arch1-1 [ignored]\nmesa 1:24.2.7-1 -> 1:24.3.1-1\n");
+
+        Assert.Equal(["mesa"], packages.Select(p => p.Name));
+    }
+
+    [Fact]
+    public void The_distribution_own_package_manager_wins()
+    {
+        var tumbleweed = LinuxTestSystems.Ubuntu with { LinuxDistroId = "opensuse-tumbleweed", LinuxDistroLike = ["opensuse", "suse"] };
+        var fedora = LinuxTestSystems.Ubuntu with { LinuxDistroId = "fedora", LinuxDistroLike = [] };
+
+        Assert.Equal(LinuxPackageManager.Zypper, Source(new FakeProcessRunner(), "dnf", "zypper").Detect(tumbleweed));
+        Assert.Equal(LinuxPackageManager.Dnf, Source(new FakeProcessRunner(), "apt", "apt-get", "dnf").Detect(fedora));
+        Assert.Equal(LinuxPackageManager.Apt, Source(new FakeProcessRunner(), "apt", "apt-get", "zypper").Detect(LinuxTestSystems.Ubuntu));
+        Assert.Equal(LinuxPackageManager.Dnf, Source(new FakeProcessRunner(), "dnf").Detect(tumbleweed));
     }
 
     [Fact]
@@ -141,7 +192,15 @@ public class PackageManagerSourceTests
     [InlineData("xserver-xorg-video-intel", true)]
     [InlineData("bluez-obexd", true)]
     [InlineData("linux-libc-dev", false)]
-    [InlineData("linux-headers-generic", false)]
+    [InlineData("linux-headers-generic", true)]
+    [InlineData("linux-headers-amd64", true)]
+    [InlineData("Mesa-dri", true)]
+    [InlineData("Mesa-libGL1", true)]
+    [InlineData("ucode-intel", true)]
+    [InlineData("ucode-amd", true)]
+    [InlineData("xf86-video-amdgpu", true)]
+    [InlineData("akmod-nvidia", true)]
+    [InlineData("kmod-nvidia-6.12.5-200.fc41.x86_64", true)]
     [InlineData("kernel-headers", false)]
     [InlineData("linuxdoc-tools", false)]
     [InlineData("firefox", false)]
