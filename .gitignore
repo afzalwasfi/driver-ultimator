@@ -264,6 +264,9 @@ Generated_Code/
 # because we have git ;-)
 _UpgradeReport_Files/
 Backup*/
+# The driver backup feature lives in folders named Backup.
+!src/DriverUltimator.Core/Backup/
+!tests/DriverUltimator.Tests/Backup/
 UpgradeLog*.XML
 UpgradeLog*.htm
 ServiceFabricBackup/
