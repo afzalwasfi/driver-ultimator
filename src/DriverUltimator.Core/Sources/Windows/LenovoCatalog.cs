@@ -105,8 +105,7 @@ internal static class LenovoCatalog
             .ToList();
         if (matching.Count == 0)
         {
-            var versions = package.DriverBlocks.Select(b => b.Version).Where(v => v is not null).Distinct(StringComparer.Ordinal).ToList();
-            return versions.Count == 1 ? versions[0] : null;
+            return SingleDriverVersion(package);
         }
 
         return matching
@@ -114,7 +113,25 @@ internal static class LenovoCatalog
             .First();
     }
 
-    public static DriverOffer? ToOffer(LenovoPackage p, string category, ParsedDevice device, string sourceId, string sourceName)
+    /// <summary>The driver version all of the package's _Driver blocks agree on, or null when they differ or name none.</summary>
+    public static string? SingleDriverVersion(LenovoPackage package)
+    {
+        var versions = package.DriverBlocks.Select(b => b.Version).Where(v => v is not null).Distinct(StringComparer.Ordinal).ToList();
+        return versions.Count == 1 ? versions[0] : null;
+    }
+
+    /// <summary>The offer for a package found for a present device.</summary>
+    public static DriverOffer? ToOffer(LenovoPackage p, string category, ParsedDevice device, string sourceId, string sourceName) =>
+        ToOffer(p, category, device.Device.InstanceId, DriverVersionFor(p, device), sourceId, sourceName);
+
+    /// <summary>
+    /// The offer for a package on its own, not tied to a present device (listing every driver of a model):
+    /// no device instance ID, and the comparable version only when all its driver blocks agree on one.
+    /// </summary>
+    public static DriverOffer? ToOffer(LenovoPackage p, string category, string sourceId, string sourceName) =>
+        ToOffer(p, category, null, SingleDriverVersion(p), sourceId, sourceName);
+
+    private static DriverOffer? ToOffer(LenovoPackage p, string category, string? deviceInstanceId, string? comparableVersion, string sourceId, string sourceName)
     {
         if (p.InstallerName is null || string.IsNullOrWhiteSpace(p.Version))
         {
@@ -131,9 +148,9 @@ internal static class LenovoCatalog
             SourceName = sourceName,
             Title = p.Title,
             Version = p.Version,
-            ComparableVersion = DriverVersionFor(p, device),
+            ComparableVersion = comparableVersion,
             ReleaseDate = p.ReleaseDate,
-            DeviceInstanceId = device.Device.InstanceId,
+            DeviceInstanceId = deviceInstanceId,
             Category = string.IsNullOrWhiteSpace(category) ? "Driver" : category,
             Description = $"Lenovo package {p.Id}",
             IsFirmware = WindowsCatalogHelpers.LooksLikeFirmware(category),
