@@ -7,8 +7,9 @@ namespace DriverUltimator.App.Branding;
 /// <summary>
 /// The Driver Ultimator mark: a solder-green tile carrying a silkscreen-white chip (a DIP
 /// package seen from above, pin-1 notch on the left) whose die holds a rising check.
-/// The master design is drawn on a 256 grid and used from 40 px up. 16, 20, 24 and 32 px
-/// are hand-placed on the pixel grid with three pins a side, no notch and heavier strokes.
+/// The master design is drawn on a 256 grid and used as is from 128 px up; 40 to 127 px
+/// snap it to the pixel grid. 16, 20, 24 and 32 px are hand-placed on the pixel grid with
+/// three pins a side, no notch and heavier strokes.
 /// </summary>
 public static class IconArt
 {
@@ -53,11 +54,11 @@ public static class IconArt
         // 16 to 24 px: the check is pixel art, a two-pixel staircase, so it stays crisp.
         [16] = new(0, 3.5, new Rect(2, 4, 12, 8), 1, [3, 7, 11], 2, 2, 14, [], 0,
             [(4, 7), (5, 8), (6, 9), (4, 8), (5, 9), (6, 10), (7, 9), (8, 8), (9, 7), (10, 6), (11, 5), (7, 10), (8, 9), (9, 8), (10, 7), (11, 6)]),
-        [20] = new(0, 4.5, new Rect(3, 6, 14, 8), 1.5, [5, 9, 13], 2, 3.5, 16.5, [], 0,
+        [20] = new(0, 4.5, new Rect(3, 6, 14, 8), 1.5, [5, 9, 13], 2, 4, 16, [], 0,
             [(6, 9), (7, 10), (8, 11), (6, 10), (7, 11), (8, 12), (9, 11), (10, 10), (11, 9), (12, 8), (13, 7), (9, 12), (10, 11), (11, 10), (12, 9), (13, 8)]),
         [24] = new(1, 5, new Rect(4, 8, 16, 8), 1.5, [6, 11, 16], 2, 5, 19, [], 0,
             [(8, 11), (9, 12), (10, 13), (8, 12), (9, 13), (10, 14), (11, 13), (12, 12), (13, 11), (14, 10), (15, 9), (11, 14), (12, 13), (13, 12), (14, 11), (15, 10)]),
-        [32] = new(1, 7, new Rect(5, 11, 22, 10), 2, [8, 15, 22], 2, 6.5, 25.5, [new(9.8, 16), new(13.6, 19.2), new(21.8, 12.6)], 3),
+        [32] = new(1, 7, new Rect(5, 11, 22, 10), 2, [8, 15, 22], 2, 7, 25, [new(9.8, 16), new(13.6, 19.2), new(21.8, 12.6)], 3),
     };
 
     /// <summary>Draws the icon filling a size x size square at the origin.</summary>
@@ -75,10 +76,81 @@ public static class IconArt
             return;
         }
 
+        // Below 128 the master's edges fall between pixels (40, 48, 64 and 96 come out soft),
+        // so those sizes snap the same shapes to whole pixels. From 128 up the master is used as is.
+        if (size < 128)
+        {
+            DrawMedium(context, size);
+            return;
+        }
+
         var masterScale = size / 256.0;
         using (context.PushTransform(Matrix.CreateScale(masterScale, masterScale)))
         {
             DrawMaster(context);
+        }
+    }
+
+    /// <summary>
+    /// The master design fitted to the pixel grid: tile, body and pin edges land on whole
+    /// pixels, pins get a whole-pixel width and pitch and are centred. Arcs and the check stay smooth.
+    /// </summary>
+    private static void DrawMedium(DrawingContext context, int s)
+    {
+        var k = s / 256.0;
+        static int R(double v) => (int)Math.Round(v, MidpointRounding.AwayFromZero);
+
+        var inset = R(8 * k);
+        var tile = new Rect(inset, inset, s - (2 * inset), s - (2 * inset));
+        var tileRadius = 56 * k;
+        context.DrawRectangle(TileBrush(), null, tile, tileRadius, tileRadius);
+        context.DrawRectangle(null, new Pen(new SolidColorBrush(Colors.White, 0.16), 1), tile.Deflate(0.5), tileRadius - 0.5, tileRadius - 0.5);
+        context.DrawRectangle(SheenBrush(), null, tile, tileRadius, tileRadius);
+
+        var silk = new SolidColorBrush(Silkscreen);
+        var pitch = R(28 * k);
+        var pinWidth = pitch - Math.Max(1, R(12 * k));
+        var span = (3 * pitch) + pinWidth;
+        var firstPin = (s - span) / 2;
+        var bodyLeft = R(60 * k);
+        var bodyTop = R(84 * k);
+        var bodyBottom = s - bodyTop;
+        var pinTop = R(54 * k);
+        var pinEnd = 4 * k;
+        for (var i = 0; i < 4; i++)
+        {
+            var x = firstPin + (i * pitch);
+            context.DrawRectangle(silk, null, new Rect(x, pinTop, pinWidth, bodyTop - pinTop + pinEnd), pinEnd, pinEnd);
+            context.DrawRectangle(silk, null, new Rect(x, bodyBottom - pinEnd, pinWidth, s - pinTop - bodyBottom + pinEnd), pinEnd, pinEnd);
+        }
+
+        var body = new StreamGeometry();
+        using (var g = body.Open())
+        {
+            var right = s - bodyLeft;
+            var r = 12 * k;
+            var notch = Math.Max(2, R(12 * k));
+            var mid = s / 2.0;
+            g.BeginFigure(new Point(bodyLeft + r, bodyTop), true);
+            g.LineTo(new Point(right - r, bodyTop));
+            g.ArcTo(new Point(right, bodyTop + r), new Size(r, r), 0, false, SweepDirection.Clockwise);
+            g.LineTo(new Point(right, bodyBottom - r));
+            g.ArcTo(new Point(right - r, bodyBottom), new Size(r, r), 0, false, SweepDirection.Clockwise);
+            g.LineTo(new Point(bodyLeft + r, bodyBottom));
+            g.ArcTo(new Point(bodyLeft, bodyBottom - r), new Size(r, r), 0, false, SweepDirection.Clockwise);
+            g.LineTo(new Point(bodyLeft, mid + notch));
+            g.ArcTo(new Point(bodyLeft, mid - notch), new Size(notch, notch), 0, false, SweepDirection.CounterClockwise);
+            g.LineTo(new Point(bodyLeft, bodyTop + r));
+            g.ArcTo(new Point(bodyLeft + r, bodyTop), new Size(r, r), 0, false, SweepDirection.Clockwise);
+            g.EndFigure(true);
+        }
+
+        context.DrawGeometry(silk, null, body);
+
+        using (context.PushTransform(Matrix.CreateScale(k, k)))
+        {
+            var pen = new Pen(new SolidColorBrush(Ink), CheckWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            context.DrawGeometry(null, pen, Geometry.Parse(CheckPath));
         }
     }
 
