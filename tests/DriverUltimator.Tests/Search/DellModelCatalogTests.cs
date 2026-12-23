@@ -370,6 +370,57 @@ public class DellModelCatalogTests
     }
 
     [Fact]
+    public async Task Only_the_last_eight_model_catalogs_stay_loaded_and_none_for_longer_than_a_day()
+    {
+        using var dir = new TempDir();
+        var systemIds = Enumerable.Range(1, 9).Select(i => $"0A0{i}").ToList();
+        var groups = string.Concat(systemIds.Select(id => $"""
+            <GroupManifest>
+              <SupportedSystems><Brand><Display lang="en"><![CDATA[Latitude]]></Display>
+                <Model systemID="{id}"><Display lang="en"><![CDATA[M{id}]]></Display></Model></Brand></SupportedSystems>
+              <ManifestInformation path="FOLDER1/1/Latitude_{id}.cab" />
+            </GroupManifest>
+            """));
+        var handler = new FakeHttpHandler().Add(IndexUrl, Utf16($"""<ManifestIndex xmlns="openmanage/cm/dm">{groups}</ManifestIndex>"""));
+        foreach (var id in systemIds)
+        {
+            handler.Add($"https://downloads.dell.com/FOLDER1/1/Latitude_{id}.cab", $"""
+                <Manifest xmlns="openmanage/cm/dm">
+                  <SoftwareComponent releaseID="R{id}" vendorVersion="1.0" path="FOLDER2/1/R{id}.EXE">
+                    <Name><Display lang="en"><![CDATA[Touchpad Driver]]></Display></Name>
+                    <ComponentType value="DRVR" />
+                  </SoftwareComponent>
+                </Manifest>
+                """);
+        }
+
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 23, 12, 0, 0, TimeSpan.Zero));
+        var log = new ListLog();
+        var catalog = new DellModelCatalog(new HttpClient(handler), new FakeProcessRunner(), log, dir.Path, clock);
+        async Task OpenAsync(string systemId) =>
+            await catalog.GetOsOptionsAsync(Assert.Single(await catalog.FindModelsAsync(systemId, 10, Ct)), Ct);
+        int Loads(string systemId) => log.Lines.Count(l => l.Contains($"Latitude_{systemId}.cab", StringComparison.Ordinal));
+
+        foreach (var id in systemIds)
+        {
+            await OpenAsync(id);
+        }
+
+        await OpenAsync("0A09");
+        await OpenAsync("0A02");
+        await OpenAsync("0A01");
+
+        // The ninth model pushed out the first, which is read again; the others were still loaded.
+        Assert.Equal([2, 1, 1, 1, 1, 1, 1, 1, 1], systemIds.Select(Loads));
+
+        clock.Now += TimeSpan.FromHours(25);
+        await OpenAsync("0A09");
+
+        Assert.Equal(2, Loads("0A09"));
+        Assert.Equal(2, log.Lines.Count(l => l.Contains("the catalog index names", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public async Task Model_catalog_with_a_wrong_hash_is_refused()
     {
         using var dir = new TempDir();
@@ -391,6 +442,13 @@ public class DellModelCatalogTests
         await Assert.ThrowsAsync<ArgumentException>(() => catalog.GetDriversAsync(model, new CatalogOs("11.0.24H2", "Windows 11", true, 26100), null, Ct));
         await Assert.ThrowsAsync<ArgumentException>(() => catalog.GetOsOptionsAsync(model with { Key = "FFFF" }, Ct));
         await Assert.ThrowsAsync<ArgumentException>(() => catalog.GetOsOptionsAsync(model with { CatalogId = "hp" }, Ct));
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private sealed class ListProgress(List<string> lines) : IProgress<string>
