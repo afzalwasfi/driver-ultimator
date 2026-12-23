@@ -1,5 +1,6 @@
 using System.Text.Json;
 using DriverUltimator.Core.Abstractions;
+using DriverUltimator.Core.Models;
 
 namespace DriverUltimator.Core.Platform.Linux;
 
@@ -27,7 +28,17 @@ internal static class DiskEncryption
         var crypttab = fs.ReadAllText("/etc/crypttab");
         var tpm = CrypttabUsesTpm(crypttab);
 
-        var result = await runner.TryRunAsync(tools.Find("lsblk") ?? "lsblk", ["-J", "-o", "NAME,TYPE,FSTYPE"], Timeout, ct).ConfigureAwait(false);
+        ProcessResult? result;
+        try
+        {
+            result = await runner.TryRunAsync(tools.Find("lsblk") ?? "lsblk", ["-J", "-o", "NAME,TYPE,FSTYPE"], Timeout, ct).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // A hung lsblk (a stuck network or USB disk) must not stop the firmware update.
+            result = null;
+        }
+
         var encrypted = result is { ExitCode: 0 } && LsblkShowsEncryption(result.StandardOutput);
 
         // crypttab lists encrypted volumes opened at boot, which also covers a missing lsblk.

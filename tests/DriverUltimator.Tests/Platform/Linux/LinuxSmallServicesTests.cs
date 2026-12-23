@@ -89,6 +89,16 @@ public class LinuxSmallServicesTests
     }
 
     [Fact]
+    public async Task A_hung_lsblk_never_stops_the_check()
+    {
+        var fs = new FakeFileSystem().Tool("/usr/bin/lsblk");
+
+        var state = await DiskEncryption.DetectAsync(new TimingOutRunner(), fs, new ToolLocator(fs, null), TestContext.Current.CancellationToken);
+
+        Assert.False(state.Encrypted);
+    }
+
+    [Fact]
     public async Task No_crypttab_and_plain_lsblk_means_no_encryption()
     {
         var fs = new FakeFileSystem().Tool("/usr/bin/lsblk").File("/etc/crypttab", "# none\n");
@@ -163,5 +173,12 @@ public class LinuxSmallServicesTests
         {
             dir.Delete(recursive: true);
         }
+    }
+
+    /// <summary>Behaves like <c>ProcessRunner</c> when a tool runs past its timeout.</summary>
+    private sealed class TimingOutRunner : DriverUltimator.Core.Abstractions.IProcessRunner
+    {
+        public Task<DriverUltimator.Core.Models.ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken ct, string? workingDirectory = null) =>
+            throw new TimeoutException($"{fileName} did not finish within {timeout.TotalSeconds:0} seconds.");
     }
 }
