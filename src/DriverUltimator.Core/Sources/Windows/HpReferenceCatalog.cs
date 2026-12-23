@@ -152,17 +152,25 @@ internal sealed class HpReferenceCatalog
         }
 
         var category = NormalizeCategory(s.Category);
+
+        // HP's package version ("RTK20296.SPS50863", "8.10.46.337") is not always the version of the
+        // driver it installs. Show and compare the driver version when the catalog gives one, so the
+        // user sees the same kind of number as their installed driver.
+        var hasDriverVersion = DriverVersion.ParseOrNull(driverVersion) is not null;
+        var packageNote = hasDriverVersion && !string.Equals(driverVersion, s.Version, StringComparison.OrdinalIgnoreCase)
+            ? $"HP SoftPaq {s.Id}, package version {s.Version}"
+            : $"HP SoftPaq {s.Id}";
         return new DriverOffer
         {
             SourceId = sourceId,
             SourceName = sourceName,
             Title = s.Name,
-            Version = s.Version,
-            ComparableVersion = string.IsNullOrWhiteSpace(driverVersion) ? null : driverVersion,
+            Version = hasDriverVersion ? driverVersion! : s.Version,
+            ComparableVersion = hasDriverVersion ? driverVersion : null,
             ReleaseDate = s.DateReleased,
             DeviceInstanceId = instanceId,
             Category = category,
-            Description = $"HP SoftPaq {s.Id}",
+            Description = packageNote,
             IsFirmware = WindowsCatalogHelpers.LooksLikeFirmware(s.Category),
             Download = new DownloadSpec
             {

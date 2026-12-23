@@ -39,11 +39,24 @@ public sealed class InstallCoordinator(
         var batchDir = Path.Combine(AppPaths.DownloadDirectory, DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
         Directory.CreateDirectory(batchDir);
 
+        // One vendor package often covers several devices (e.g. a chipset utility for 7 controllers).
+        // Install each package once and report the same result for every device it covers.
+        var done = new Dictionary<string, InstallResult>(StringComparer.OrdinalIgnoreCase);
         foreach (var offer in offers)
         {
             ct.ThrowIfCancellationRequested();
+            var key = PackageKey(offer);
+            if (done.TryGetValue(key, out var earlier))
+            {
+                var shared = earlier with { Offer = offer };
+                progress?.Report(new InstallProgress(offer, shared.Stage, 1, shared.Message));
+                results.Add(shared);
+                continue;
+            }
+
             status?.Report($"Installing {offer.Title}");
             var result = await InstallOneAsync(offer, batchDir, progress, ct).ConfigureAwait(false);
+            done[key] = result;
             log.Info($"{offer.SourceId} '{offer.Title}' {offer.Version}: {result.Stage} (exit {result.ExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"}) {result.Message}");
             progress?.Report(new InstallProgress(offer, result.Stage, 1, result.Message));
             results.Add(result);
@@ -89,6 +102,13 @@ public sealed class InstallCoordinator(
             return new InstallResult(offer, InstallStage.Failed, null, ex.Message);
         }
     }
+
+    /// <summary>Identifies the package an offer installs, so shared packages run only once.</summary>
+    internal static string PackageKey(DriverOffer offer) =>
+        offer.Download?.Url.AbsoluteUri
+        ?? (offer.Install.Command.Count > 0 ? string.Join(' ', offer.Install.Command) : null)
+        ?? offer.Install.Url?.AbsoluteUri
+        ?? $"{offer.SourceId}|{offer.Title}|{offer.Version}";
 
     private static bool RequiresSignature(string file)
     {
