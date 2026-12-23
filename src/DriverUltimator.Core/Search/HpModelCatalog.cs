@@ -19,6 +19,12 @@ public sealed class HpModelCatalog : IModelCatalog
     private readonly CatalogCache _cache;
     private readonly CabExtractor _cab;
     private readonly SemaphoreSlim _loadGate = new(1, 1);
+
+    /// <summary>One listing at a time: two loads of the same reference catalog would extract into the same folder.</summary>
+    private readonly SemaphoreSlim _listGate = new(1, 1);
+
+    /// <summary>Listings already read, by catalog address, so switching Windows versions back and forth is instant.</summary>
+    private readonly Dictionary<Uri, IReadOnlyList<DriverOffer>> _listings = [];
     private volatile HpPlatforms? _platforms;
 
     public HpModelCatalog(HttpClient http, IProcessRunner runner, IAppLog log, string cacheDirectory)
@@ -59,12 +65,33 @@ public sealed class HpModelCatalog : IModelCatalog
             ?? throw new ArgumentException($"HP lists no catalog for {model.Name} ({model.Key}) on \"{os.Display}\".", nameof(os));
 
         var url = HpPlatformList.ReferenceUrl(model.Key, release);
-        _log.Info($"hp: listing every SoftPaq for {model.Name} ({model.Key}) from {url}");
-        status?.Report($"Downloading the HP catalog for {model.Name}");
-        var reference = await LoadXmlAsync(url, "hp/" + WindowsHttp.FileNameOf(url), ct).ConfigureAwait(false);
-        var offers = HpReferenceCatalog.Parse(reference).AllOffers(Id, DisplayName);
-        _log.Info($"hp: {offers.Count} SoftPaqs for {model.Name} on {os.Display}.");
-        return offers;
+        await _listGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_listings.TryGetValue(url, out var known))
+            {
+                return known;
+            }
+
+            _log.Info($"hp: listing every SoftPaq for {model.Name} ({model.Key}) from {url}");
+            status?.Report($"Downloading the HP catalog for {model.Name}");
+            var reference = await LoadXmlAsync(url, "hp/" + WindowsHttp.FileNameOf(url), ct).ConfigureAwait(false);
+            var offers = HpReferenceCatalog.Parse(reference).AllOffers(Id, DisplayName);
+            _log.Info($"hp: {offers.Count} SoftPaqs for {model.Name} on {os.Display}.");
+
+            // A few listings are plenty to keep; each is a few hundred offers at most.
+            if (_listings.Count >= 8)
+            {
+                _listings.Clear();
+            }
+
+            _listings[url] = offers;
+            return offers;
+        }
+        finally
+        {
+            _listGate.Release();
+        }
     }
 
     /// <summary>"11.0.24H2" or "10.0.2009": the Windows generation and release file name, as in the catalog address.</summary>

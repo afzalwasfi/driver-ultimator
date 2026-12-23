@@ -146,6 +146,22 @@ public class HpModelCatalogTests
     }
 
     [Fact]
+    public async Task A_listing_already_read_is_not_read_again()
+    {
+        using var dir = new TempDir();
+        var (catalog, _) = Create(dir);
+        var model = (await catalog.FindModelsAsync("EliteBook 840 G5", 1, Ct))[0];
+        var windows10 = (await catalog.GetOsOptionsAsync(model, Ct)).Single(o => o.Id == "10.0.22H2");
+        var status = new List<string>();
+
+        var first = await catalog.GetDriversAsync(model, windows10, null, Ct);
+        var again = await catalog.GetDriversAsync(model, windows10, new ListProgress(status), Ct);
+
+        Assert.Same(first, again);
+        Assert.Empty(status);
+    }
+
+    [Fact]
     public async Task Unknown_os_or_another_catalogs_model_is_refused()
     {
         using var dir = new TempDir();
