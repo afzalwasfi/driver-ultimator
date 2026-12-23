@@ -23,6 +23,10 @@
 
 Driver Ultimator is a free, open-source driver updater for Windows 10, Windows 11 and Linux. It scans your hardware, finds missing drivers and drivers that have newer versions, downloads them from official sources only, verifies them and installs them for you.
 
+<p align="center">
+  <img src="docs/demo.gif" alt="A scan finds three missing drivers and three updates, then five drivers install one after another" width="880">
+</p>
+
 ## Download
 
 | Platform | Package | Notes |

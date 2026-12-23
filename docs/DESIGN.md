@@ -81,11 +81,14 @@ Before the first scan the pads are blank. While scanning, a light travels along 
 
 - **First run:** blank pads, "Check this PC's drivers", and a three-step explanation of what a scan does.
 - **Scanning:** the sweeping strip is the indeterminate progress. Live step text sits beside it ("Checking HP official catalog"), and the button is Cancel.
-- **Results:** grouped into Missing drivers, Updates available, Firmware and system updates, and Up to date (collapsed). Fixes are pre-selected; firmware never is, and it is shown only when the setting allows. Rows expand to show the package, other sources, the description and an official link.
+- **Results:** grouped into Missing drivers, Updates available, Firmware and system updates, and Up to date (collapsed). Fixes are pre-selected; firmware never is, and it is shown only when the setting allows. Rows expand to show the package, other sources, the description and an official link. The panel sizes to its rows and scrolls only when they outgrow the window.
+- **Up to date:** the state people see most once their drivers are current. The hero says so, the strip is all green, and the panel holds only the collapsed device list and "Sources checked", which says in plain words what each source answered. The administrator banner is hidden, because nothing needs installing.
+
+![Up to date, light](screenshot-uptodate.png)
 - **Installing:** "Installing 3 of 5", the current stage and package, overall progress, and per-row stage and progress. The button is "Stop after this driver".
 - **Done:** successes and failures with their reasons. "Restart now" leads to an inline confirmation when a restart is needed.
 - **Error and administrator banners:** InfoBar style. Each says what happened and what to do next.
-- **Source failures:** quiet lines at the foot of the list.
+- **Sources checked:** the last section of the list, one line per source with a check or a warning icon.
 
 The primary action moves through **Scan now**, then **Install N updates**, then **Restart now**.
 
@@ -95,6 +98,9 @@ The primary action moves through **Scan now**, then **Install N updates**, then 
 - **Never colour alone.** Every status has an icon and words: "Up to date", "Update available", "Missing driver", "No driver found".
 - **Plain, active, sentence case.** No ALL-CAPS labels, no arrows in buttons, no apologies.
 - **Motion only answers an action, at 160 ms.** Row details reveal, the settings pane slides in, chevrons turn. "Reduce motion" (default: the OS setting) turns all of it off, including the scan sweep.
+  - When a scan lands, the strip's contacts seat left to right: each fades from a blank pad to its status and settles the last 3 px, 160 ms on a strong ease-out (cubic-bezier 0.23, 1, 0.32, 1). The stagger is capped so the whole wave takes about 400 ms, whatever the device count.
+  - While installing, a contact whose driver finishes cross-fades to its new status in 160 ms. Contacts that didn't change stay still.
+  - `--screenshot <folder> --screenshot-state tour` records the whole flow as frames; `docs/demo.gif` is made from them with FFmpeg.
 - **Keyboard first-class.**
   - F5 scans, Ctrl+I installs the selection and Esc closes settings.
   - Focus rings are visible.
