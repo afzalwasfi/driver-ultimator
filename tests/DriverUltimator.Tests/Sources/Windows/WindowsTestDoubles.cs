@@ -26,10 +26,18 @@ internal sealed class FakeHttpHandler : HttpMessageHandler
         return this;
     }
 
+    private readonly Lock _gate = new();
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        Requests.Add(request);
-        Bodies.Add(request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken));
+        // Sources send several requests at once, so record each request and its body together.
+        var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+        lock (_gate)
+        {
+            Requests.Add(request);
+            Bodies.Add(body);
+        }
+
         var url = request.RequestUri!.AbsoluteUri;
         return _routes.TryGetValue(url, out var route)
             ? route(request)
@@ -44,7 +52,11 @@ internal sealed class FakeProcessRunner(Func<string, IReadOnlyList<string>, Proc
 
     public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken ct, string? workingDirectory = null)
     {
-        Calls.Add((fileName, arguments));
+        lock (Calls)
+        {
+            Calls.Add((fileName, arguments));
+        }
+
         return Task.FromResult(behaviour?.Invoke(fileName, arguments) ?? new ProcessResult(0, string.Empty, string.Empty));
     }
 }
