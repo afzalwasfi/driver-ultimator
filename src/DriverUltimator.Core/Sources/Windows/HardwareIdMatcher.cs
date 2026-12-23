@@ -16,6 +16,9 @@ internal enum MatchStrength
 
     /// <summary>Same bus, vendor, device and subsystem.</summary>
     ExactSubsystem = 3,
+
+    /// <summary>Same bus, vendor, device, subsystem and revision: the most specific ID Windows matches on.</summary>
+    ExactRevision = 4,
 }
 
 /// <summary>A device with its hardware IDs parsed once, so matching thousands of catalog entries stays cheap.</summary>
@@ -45,7 +48,8 @@ internal static class HardwareIdMatcher
 {
     /// <summary>
     /// PCI, USB and HDAUDIO style IDs match on bus + vendor + device (OEM catalogs often list another
-    /// board's SUBSYS for the same chip); an equal SUBSYS scores higher. Anything else (ACPI\HPQ6001,
+    /// board's SUBSYS for the same chip); an equal SUBSYS scores higher, and an equal SUBSYS and REV
+    /// higher still. Anything else (ACPI\HPQ6001,
     /// HID\SYNA3062&amp;Col01) matches when a device ID starts with it, case-insensitively.
     /// </summary>
     public static MatchStrength Match(string catalogId, HardwareId? parsedCatalogId, ParsedDevice device)
@@ -62,9 +66,7 @@ internal static class HardwareIdMatcher
                     continue;
                 }
 
-                strength = parsedCatalogId.SubSys is not null && string.Equals(parsedCatalogId.SubSys, parsed.SubSys, StringComparison.Ordinal)
-                    ? MatchStrength.ExactSubsystem
-                    : MatchStrength.SameChip;
+                strength = ChipStrength(parsedCatalogId, parsed);
             }
             else
             {
@@ -78,6 +80,23 @@ internal static class HardwareIdMatcher
         }
 
         return best;
+    }
+
+    /// <summary>
+    /// Strength of a match between two IDs of the same chip, ranked the way Windows ranks a device's
+    /// hardware IDs: SUBSYS and REV both equal, then SUBSYS equal, then vendor and device alone. A catalog
+    /// REV that differs from the device's does not make the match weaker than a SUBSYS-only one.
+    /// </summary>
+    private static MatchStrength ChipStrength(HardwareId catalog, HardwareId device)
+    {
+        if (catalog.SubSys is null || !string.Equals(catalog.SubSys, device.SubSys, StringComparison.Ordinal))
+        {
+            return MatchStrength.SameChip;
+        }
+
+        return catalog.Revision is not null && string.Equals(catalog.Revision, device.Revision, StringComparison.Ordinal)
+            ? MatchStrength.ExactRevision
+            : MatchStrength.ExactSubsystem;
     }
 
     /// <summary>Convenience overload that parses the catalog ID itself.</summary>
