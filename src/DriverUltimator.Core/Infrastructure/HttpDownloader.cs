@@ -23,20 +23,61 @@ public sealed class HttpDownloader : IDownloader
     private readonly IAppLog _log;
     private readonly TimeSpan _stallTimeout;
     private readonly Func<int, TimeSpan> _backoff;
+    private readonly Func<string, CancellationToken, Task>? _waitForNetwork;
 
-    /// <summary>Creates a downloader with a 60-second stall limit and 2, 4, 8 second retry delays.</summary>
+    /// <summary>
+    /// Creates a downloader with a 60-second stall limit and 2, 4, 8 second retry delays. Before each
+    /// retry it also waits (up to 90 seconds) for the download host to resolve again, because installing
+    /// a network driver briefly takes the PC offline.
+    /// </summary>
     public HttpDownloader(HttpClient http, IAppLog log)
-        : this(http, log, TimeSpan.FromSeconds(60), attempt => TimeSpan.FromSeconds(Math.Pow(2, attempt)))
+        : this(http, log, TimeSpan.FromSeconds(60), attempt => TimeSpan.FromSeconds(Math.Pow(2, attempt)), (host, ct) => WaitForHostAsync(host, log, ct))
     {
     }
 
     /// <summary>For tests: custom stall limit and retry delay (attempt number 1..3 in, delay out).</summary>
-    internal HttpDownloader(HttpClient http, IAppLog log, TimeSpan stallTimeout, Func<int, TimeSpan> backoff)
+    internal HttpDownloader(HttpClient http, IAppLog log, TimeSpan stallTimeout, Func<int, TimeSpan> backoff, Func<string, CancellationToken, Task>? waitForNetwork = null)
     {
         _http = http;
         _log = log;
         _stallTimeout = stallTimeout;
         _backoff = backoff;
+        _waitForNetwork = waitForNetwork;
+    }
+
+    /// <summary>Polls DNS for <paramref name="host"/> every 3 seconds for up to 90 seconds. Never throws for network errors.</summary>
+    internal static async Task WaitForHostAsync(string host, IAppLog log, CancellationToken ct)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(90);
+        var logged = false;
+        while (DateTime.UtcNow < deadline)
+        {
+            try
+            {
+                var addresses = await System.Net.Dns.GetHostAddressesAsync(host, ct).ConfigureAwait(false);
+                if (addresses.Length > 0)
+                {
+                    if (logged)
+                    {
+                        log.Info($"The connection to {host} is back.");
+                    }
+
+                    return;
+                }
+            }
+            catch (System.Net.Sockets.SocketException)
+            {
+                // Still offline, e.g. a network adapter is restarting after a driver install.
+            }
+
+            if (!logged)
+            {
+                log.Warn($"{host} cannot be reached. Waiting up to 90 seconds for the network to come back.");
+                logged = true;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
+        }
     }
 
     public async Task<string> DownloadAsync(DownloadSpec spec, string destinationDirectory, IProgress<DownloadProgress>? progress, CancellationToken ct)
@@ -87,6 +128,10 @@ public sealed class HttpDownloader : IDownloader
                 var delay = _backoff(attempt + 1);
                 _log.Warn($"Download of {spec.FileName} failed ({ex.Message}). Retrying in {delay.TotalSeconds:0} s (retry {attempt + 1} of {MaxRetries}).");
                 await Task.Delay(delay, ct).ConfigureAwait(false);
+                if (_waitForNetwork is not null)
+                {
+                    await _waitForNetwork(spec.Url.Host, ct).ConfigureAwait(false);
+                }
             }
             catch (Exception ex) when (IsTransient(ex, ct))
             {
