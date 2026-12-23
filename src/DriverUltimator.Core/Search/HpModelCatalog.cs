@@ -1,0 +1,175 @@
+using System.Xml.Linq;
+using DriverUltimator.Core.Abstractions;
+using DriverUltimator.Core.Models;
+using DriverUltimator.Core.Sources.Windows;
+
+namespace DriverUltimator.Core.Search;
+
+/// <summary>
+/// Searches HP's official catalog (the one HP Image Assistant uses) by model name or baseboard SystemID.
+/// The platform list names every platform and the Windows releases HP has a reference catalog for; the
+/// reference catalog of one release lists the platform's current SoftPaqs.
+/// </summary>
+public sealed class HpModelCatalog : IModelCatalog
+{
+    private static readonly Uri PlatformListUrl = new("https://hpia.hpcloud.hp.com/ref/platformList.cab");
+
+    private readonly IAppLog _log;
+    private readonly string _cacheDirectory;
+    private readonly CatalogCache _cache;
+    private readonly CabExtractor _cab;
+    private readonly SemaphoreSlim _loadGate = new(1, 1);
+    private volatile HpPlatforms? _platforms;
+
+    public HpModelCatalog(HttpClient http, IProcessRunner runner, IAppLog log, string cacheDirectory)
+    {
+        ArgumentNullException.ThrowIfNull(log);
+        _log = log;
+        _cacheDirectory = cacheDirectory;
+        _cache = new CatalogCache(http, cacheDirectory);
+        _cab = new CabExtractor(runner);
+    }
+
+    public string Id => "hp";
+
+    public string DisplayName => "HP official catalog";
+
+    public async Task<IReadOnlyList<ModelMatch>> FindModelsAsync(string query, int limit, CancellationToken ct)
+    {
+        var platforms = await PlatformsAsync(ct).ConfigureAwait(false);
+        return ModelSearch.Find(platforms.Models, query, limit, Id, "HP");
+    }
+
+    public async Task<IReadOnlyList<CatalogOs>> GetOsOptionsAsync(ModelMatch model, CancellationToken ct)
+    {
+        var releases = await ReleasesAsync(model, ct).ConfigureAwait(false);
+        return releases
+            .Select(r => new CatalogOs(OsId(r), $"Windows {(r.IsWindows11 ? "11" : "10")}, version {r.ReleaseDisplay}", r.IsWindows11, r.Build))
+            .DistinctBy(o => o.Id, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(o => o.IsWindows11)
+            .ThenByDescending(o => o.Build)
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<DriverOffer>> GetDriversAsync(ModelMatch model, CatalogOs os, IProgress<string>? status, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(os);
+        var releases = await ReleasesAsync(model, ct).ConfigureAwait(false);
+        var release = releases.FirstOrDefault(r => string.Equals(OsId(r), os.Id, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"HP lists no catalog for {model.Name} ({model.Key}) on \"{os.Display}\".", nameof(os));
+
+        var url = HpPlatformList.ReferenceUrl(model.Key, release);
+        _log.Info($"hp: listing every SoftPaq for {model.Name} ({model.Key}) from {url}");
+        status?.Report($"Downloading the HP catalog for {model.Name}");
+        var reference = await LoadXmlAsync(url, "hp/" + WindowsHttp.FileNameOf(url), ct).ConfigureAwait(false);
+        var offers = HpReferenceCatalog.Parse(reference).AllOffers(Id, DisplayName);
+        _log.Info($"hp: {offers.Count} SoftPaqs for {model.Name} on {os.Display}.");
+        return offers;
+    }
+
+    /// <summary>"11.0.24H2" or "10.0.2009": the Windows generation and release file name, as in the catalog address.</summary>
+    private static string OsId(HpOsRelease release) =>
+        $"{(release.IsWindows11 ? "11.0" : "10.0")}.{release.ReleaseFileName}";
+
+    private async Task<IReadOnlyList<HpOsRelease>> ReleasesAsync(ModelMatch model, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        if (!string.Equals(model.CatalogId, Id, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"The model {model.Name} comes from the \"{model.CatalogId}\" catalog, not HP's.", nameof(model));
+        }
+
+        var platforms = await PlatformsAsync(ct).ConfigureAwait(false);
+        if (platforms.Releases.TryGetValue(model.Key, out var releases))
+        {
+            return releases;
+        }
+
+        _log.Info($"hp: HP's platform list has no entry for SystemID {model.Key}.");
+        return [];
+    }
+
+    /// <summary>
+    /// The parsed platform list, loaded once per instance. Concurrent first calls share one load; a load
+    /// that fails or is cancelled is not kept, so the next call tries again.
+    /// </summary>
+    private async Task<HpPlatforms> PlatformsAsync(CancellationToken ct)
+    {
+        if (_platforms is { } loaded)
+        {
+            return loaded;
+        }
+
+        await _loadGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_platforms is null)
+            {
+                var doc = await LoadXmlAsync(PlatformListUrl, "hp/platformList.cab", ct).ConfigureAwait(false);
+                _platforms = HpPlatforms.Parse(doc);
+                _log.Info($"hp: the platform list names {_platforms.Models.Count} platforms.");
+            }
+
+            return _platforms;
+        }
+        finally
+        {
+            _loadGate.Release();
+        }
+    }
+
+    private async Task<XDocument> LoadXmlAsync(Uri url, string cacheKey, CancellationToken ct)
+    {
+        var cabPath = await _cache.GetFileAsync(url, cacheKey, ct).ConfigureAwait(false);
+
+        // A folder of its own, because the scan's HP source empties its extraction folder before each use.
+        var outDir = Path.Combine(_cacheDirectory, "hp", "search", Path.GetFileNameWithoutExtension(cabPath));
+        var xmlPath = await _cab.ExtractSingleFileAsync(cabPath, outDir, ct).ConfigureAwait(false);
+        var stream = File.OpenRead(xmlPath);
+        await using (stream.ConfigureAwait(false))
+        {
+            return await XDocument.LoadAsync(stream, LoadOptions.None, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// The platform list reduced to what the search needs: one model per platform, keyed by its SystemID in
+    /// upper case (as Windows reports the baseboard product), and the 64-bit releases of each.
+    /// </summary>
+    private sealed class HpPlatforms
+    {
+        private HpPlatforms(IReadOnlyList<ModelEntry> models, IReadOnlyDictionary<string, IReadOnlyList<HpOsRelease>> releases)
+        {
+            Models = models;
+            Releases = releases;
+        }
+
+        public IReadOnlyList<ModelEntry> Models { get; }
+
+        public IReadOnlyDictionary<string, IReadOnlyList<HpOsRelease>> Releases { get; }
+
+        public static HpPlatforms Parse(XDocument platformList)
+        {
+            var models = new List<ModelEntry>();
+            var releases = new Dictionary<string, IReadOnlyList<HpOsRelease>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var platform in platformList.Root?.Elements("Platform") ?? [])
+            {
+                var key = ((string?)platform.Element("SystemID"))?.Trim().ToUpperInvariant();
+                var names = platform.Elements("ProductName")
+                    .Select(n => n.Value.Trim())
+                    .Where(n => n.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (string.IsNullOrEmpty(key) || names.Count == 0 || releases.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                models.Add(new ModelEntry(key, names));
+                releases[key] = HpPlatformList.ReleasesOf(platform);
+            }
+
+            return new HpPlatforms(models, releases);
+        }
+    }
+}
