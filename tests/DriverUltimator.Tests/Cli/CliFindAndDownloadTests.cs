@@ -169,6 +169,19 @@ public class CliFindAndDownloadTests
     }
 
     [Fact]
+    public async Task Each_package_is_counted_once_even_when_the_downloader_reports_its_own_start()
+    {
+        using var dir = new TempDir();
+
+        var run = await RunAsync(Services(finder: Finder(Catalog()), downloader: new StartReportingDownloader()), "download", "83B2", "--to", dir.Path);
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Contains("Downloading 1/2: Intel WLAN Driver", run.Err, StringComparison.Ordinal);
+        Assert.Contains("Downloading 2/2: Conexant Audio Driver", run.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("3/2", run.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_failed_download_exits_with_1()
     {
         using var dir = new TempDir();
@@ -200,6 +213,19 @@ public class CliFindAndDownloadTests
         Assert.Equal(0, run.ExitCode);
         using var doc = JsonDocument.Parse(run.Out);
         Assert.Equal("83B2", doc.RootElement.GetProperty("models")[0].GetProperty("key").GetString());
+    }
+
+    /// <summary>Reports zero bytes of a known size first, as the real downloader does.</summary>
+    private sealed class StartReportingDownloader : Core.Abstractions.IDownloader
+    {
+        public Task<string> DownloadAsync(Core.Models.DownloadSpec spec, string destinationDirectory, IProgress<Core.Models.DownloadProgress>? progress, CancellationToken ct)
+        {
+            progress?.Report(new Core.Models.DownloadProgress(0, 100));
+            var path = Path.Combine(destinationDirectory, spec.FileName);
+            File.WriteAllText(path, "package");
+            progress?.Report(new Core.Models.DownloadProgress(100, 100));
+            return Task.FromResult(path);
+        }
     }
 
     private sealed class FailingDownloader : Core.Abstractions.IDownloader

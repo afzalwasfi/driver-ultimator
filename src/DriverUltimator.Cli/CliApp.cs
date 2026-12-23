@@ -235,8 +235,9 @@ internal static class CliApp
         {
             // Device search lists every version it knows, newest first. One driver per query keeps
             // a script from pulling twenty versions of the same package.
-            offers = [found.Drivers[0]];
-            stdout.WriteLine($"Newest match of {found.Drivers.Count} for '{query}': {found.Drivers[0].Title} {found.Drivers[0].Version}");
+            var newest = found.Drivers[0];
+            offers = [newest];
+            stdout.WriteLine($"Newest match of {found.Drivers.Count} for '{query}': {newest.Title} {newest.Version}{(string.IsNullOrWhiteSpace(newest.Description) ? "" : $" ({newest.Description})")}");
         }
         else
         {
@@ -264,12 +265,14 @@ internal static class CliApp
 
         var folder = Path.GetFullPath(args.To!);
         stdout.WriteLine($"Saving {toSave.Count} package{(toSave.Count == 1 ? "" : "s")} to {folder}");
-        var index = 0;
+        // The saver reports each start itself, and the downloader's own reports reach us later
+        // through Progress<T>, so a package is announced the first time it shows up only.
+        var started = new HashSet<DriverOffer>(ReferenceEqualityComparer.Instance);
         var progress = new InlineProgress<(DriverOffer Offer, double? Fraction)>(p =>
         {
-            if (p.Fraction == 0)
+            if (started.Add(p.Offer))
             {
-                stderr.WriteLine($"Downloading {++index}/{toSave.Count}: {p.Offer.Title} {p.Offer.Version}");
+                stderr.WriteLine($"Downloading {started.Count}/{toSave.Count}: {p.Offer.Title} {p.Offer.Version}");
             }
         });
         var completed = new InlineProgress<SavedDriver>(s => stdout.WriteLine(s.Succeeded
