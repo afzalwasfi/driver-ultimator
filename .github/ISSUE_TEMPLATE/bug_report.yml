@@ -1,0 +1,96 @@
+name: Bug report
+description: Something does not work, a driver is wrong, or the app crashed.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please search the [existing issues](https://github.com/afzalwasfi/driver-ultimator/issues) first.
+
+        For a security problem, do not open an issue. Report it privately as described in [SECURITY.md](https://github.com/afzalwasfi/driver-ultimator/blob/main/SECURITY.md).
+
+  - type: input
+    id: version
+    attributes:
+      label: Driver Ultimator version
+      description: Shown in the app, or in the file name you downloaded.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: package
+    attributes:
+      label: How did you install it?
+      options:
+        - Windows installer
+        - Windows portable zip
+        - Linux .deb
+        - Linux AppImage
+        - Built from source
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: Edition and version, e.g. "Windows 11 24H2" or "Ubuntu 24.04".
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+
+  - type: input
+    id: computer
+    attributes:
+      label: Computer make and model
+      description: Driver sources depend on the manufacturer, e.g. "HP EliteBook 840 G8" or "Dell XPS 13 9310".
+      placeholder: "Lenovo ThinkPad T14 Gen 3"
+
+  - type: textarea
+    id: device
+    attributes:
+      label: Affected device or driver
+      description: Device name, hardware ID (Windows) or PCI/USB ID (Linux), and the versions shown in the app.
+      placeholder: |
+        Device: Intel(R) Wi-Fi 6E AX211
+        Hardware ID: PCI\VEN_8086&DEV_51F0
+        Installed: 22.200.0.6  Offered: 23.40.0.4  Source: Lenovo
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start Driver Ultimator
+        2. Click Scan
+        3. ...
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: |
+        Attach or paste the latest log file. Check it for anything you consider private before posting.
+        Windows: `%LOCALAPPDATA%\DriverUltimator\logs`
+        Linux: `~/.local/share/DriverUltimator/logs`
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I am using the latest release.
+          required: true
+        - label: I searched the existing issues.
+          required: true
