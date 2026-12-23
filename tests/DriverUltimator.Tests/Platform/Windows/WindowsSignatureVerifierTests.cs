@@ -1,3 +1,4 @@
+using System.Security.Cryptography.X509Certificates;
 using DriverUltimator.Core.Infrastructure;
 using DriverUltimator.Core.Platform.Windows;
 
@@ -70,6 +71,30 @@ public sealed class WindowsSignatureVerifierTests : IDisposable
     }
 
     [Fact]
+    public void Signer_is_matched_by_organization_but_not_by_locality_on_a_real_signed_file()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Authenticode checks run on Windows only.");
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // The dotnet host running these tests is signed "CN=.NET, O=Microsoft Corporation, L=Redmond, ...".
+        var runtime = System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory();
+        var host = Path.GetFullPath(Path.Combine(runtime, "..", "..", "..", "dotnet.exe"));
+        Assert.SkipUnless(File.Exists(host), $"The dotnet host was not found at {host}.");
+        var verifier = new WindowsSignatureVerifier(NullAppLog.Instance);
+
+        var byOrganization = verifier.Verify(host, "Microsoft");
+        var byLocality = verifier.Verify(host, "Redmond");
+
+        Assert.True(byOrganization.IsValid, byOrganization.Error);
+        Assert.Equal(".NET", byOrganization.Signer);
+        Assert.False(byLocality.IsValid);
+        Assert.Contains("Redmond", byLocality.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Tampered_copy_is_invalid()
     {
         var sample = RequireSample();
@@ -128,18 +153,35 @@ public sealed class WindowsSignatureVerifierTests : IDisposable
     [Theory]
     [InlineData("CN=Johannes Schindelin, O=Johannes Schindelin, S=Nordrhein-Westfalen, C=DE", "johannes schindelin", true)]
     [InlineData("CN=NVIDIA Corporation, O=NVIDIA Corporation, L=Santa Clara, S=California, C=US", "NVIDIA", true)]
+    [InlineData("CN=NVIDIA Corporation, O=NVIDIA Corporation, L=Santa Clara, S=California, C=US", "NVIDIA Corporation", true)]
     [InlineData("CN=HP Inc., O=HP Inc., L=Palo Alto, S=California, C=US", "HP Inc.", true)]
+    [InlineData("CN=Dell Inc, O=Dell Inc, L=Round Rock, S=Texas, C=US", "Dell", true)]
+    [InlineData("CN=Dell Technologies Inc., O=Dell Technologies Inc., C=US", "dell", true)]
+    [InlineData("CN=Lenovo, O=Lenovo, L=Morrisville, S=North Carolina, C=US", "Lenovo", true)]
+    [InlineData("CN=Beijing Lenovo Software Ltd., O=Beijing Lenovo Software Ltd., C=CN", "Lenovo", true)]
+    [InlineData("CN=Microsoft Windows Hardware Compatibility Publisher, O=Microsoft Corporation, C=US", "Microsoft", true)]
+    [InlineData("CN=Code Signer, O=Microsoft Corporation, C=US", "Microsoft", true)]
     [InlineData("CN=HP Inc., O=HP Inc., L=Palo Alto, S=California, C=US", "Dell", false)]
     [InlineData("CN=Anything", null, true)]
     [InlineData("CN=Anything", "  ", true)]
-    public void Signer_matching_is_a_case_insensitive_contains(string subject, string? expected, bool matches) =>
-        Assert.Equal(matches, SignatureErrors.SignerMatches(subject, expected));
+    public void Signer_must_be_named_in_the_common_name_or_organization(string subject, string? expected, bool matches) =>
+        Assert.Equal(matches, SignatureErrors.SignerMatches(new X500DistinguishedName(subject), expected));
+
+    [Theory]
+    [InlineData("CN=Evil Software Ltd, O=Evil Software Ltd, L=Dell Rapids, S=South Dakota, C=US", "Dell")]
+    [InlineData("CN=Evil Software Ltd, OU=Lenovo Partner Program, O=Evil Software Ltd, C=US", "Lenovo")]
+    [InlineData("CN=Cordell Software, O=Cordell Software, C=US", "Dell")]
+    [InlineData("CN=Dellwood Tools, O=Dellwood Tools, C=US", "Dell")]
+    [InlineData("CN=NVIDIA Corporationless Ltd, O=Other, C=US", "NVIDIA Corporation")]
+    [InlineData("CN=Evil Ltd, O=Evil Ltd, S=Microsoft County, C=US", "Microsoft")]
+    public void Vendor_name_elsewhere_in_the_subject_or_inside_another_word_does_not_match(string subject, string expected) =>
+        Assert.False(SignatureErrors.SignerMatches(new X500DistinguishedName(subject), expected));
 
     [Fact]
     public void Common_name_is_extracted_from_the_subject()
     {
-        Assert.Equal("NVIDIA Corporation", SignatureErrors.CommonName("CN=NVIDIA Corporation, O=NVIDIA Corporation, C=US"));
-        Assert.Equal("O=No CN Here, C=US", SignatureErrors.CommonName("O=No CN Here, C=US"));
+        Assert.Equal("NVIDIA Corporation", SignatureErrors.CommonName(new X500DistinguishedName("CN=NVIDIA Corporation, O=NVIDIA Corporation, C=US")));
+        Assert.Equal("O=No CN Here, C=US", SignatureErrors.CommonName(new X500DistinguishedName("O=No CN Here, C=US")));
     }
 
     [Theory]
