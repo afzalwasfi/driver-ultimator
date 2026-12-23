@@ -1,0 +1,162 @@
+using System.Diagnostics;
+using DriverUltimator.Core.Abstractions;
+using DriverUltimator.Core.Models;
+using DriverUltimator.Core.Versioning;
+
+namespace DriverUltimator.Core.Engine;
+
+/// <summary>
+/// Runs every applicable source in parallel and keeps the newest offer per device.
+/// A failing source is recorded in <see cref="ScanResult.Sources"/> and never stops the scan.
+/// </summary>
+public sealed class ScanEngine(
+    ISystemInfoProvider systemInfo,
+    IDeviceInventory inventory,
+    IReadOnlyList<IDriverSource> sources,
+    IAppLog log)
+{
+    public async Task<ScanResult> ScanAsync(IProgress<string>? status, CancellationToken ct)
+    {
+        status?.Report("Reading system details");
+        var system = await systemInfo.GetAsync(ct).ConfigureAwait(false);
+        log.Info($"System: {system.Manufacturer} {system.Model} | {system.OsName} {system.OsVersion} {system.Architecture}");
+
+        status?.Report("Listing devices");
+        var devices = await inventory.GetDevicesAsync(ct).ConfigureAwait(false);
+        log.Info($"Found {devices.Count} devices, {devices.Count(d => d.State != DeviceState.Ok || d.UsesGenericDriver)} without a proper driver");
+
+        var applicable = sources.Where(s => SafeIsSupported(s, system)).ToList();
+        log.Info($"Sources: {string.Join(", ", applicable.Select(s => s.Id))}");
+
+        var runs = applicable.Select(s => RunSourceAsync(s, system, devices, status, ct)).ToList();
+        var outcomes = await Task.WhenAll(runs).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+
+        var allOffers = outcomes.SelectMany(o => o.Offers).ToList();
+        return Merge(system, devices, allOffers, [.. outcomes.Select(o => o.Report)]);
+    }
+
+    /// <summary>Pure merge step, public so it can be tested without any I/O.</summary>
+    public static ScanResult Merge(SystemInfo system, IReadOnlyList<DeviceInfo> devices, IReadOnlyList<DriverOffer> offers, IReadOnlyList<SourceReport> sourceReports)
+    {
+        var byDevice = offers
+            .Where(o => o.DeviceInstanceId is not null)
+            .GroupBy(o => o.DeviceInstanceId!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+
+        var reports = new List<DeviceReport>(devices.Count);
+        foreach (var device in devices)
+        {
+            byDevice.TryGetValue(device.InstanceId, out var candidates);
+            var needsDriver = device.State != DeviceState.Ok || device.UsesGenericDriver || device.DriverVersion is null;
+
+            var useful = (candidates ?? [])
+                .Where(o => needsDriver || IsNewer(o, device))
+                .OrderByDescending(o => DriverVersion.ParseOrNull(o.EffectiveVersion), Comparer<DriverVersion?>.Create(CompareNullable))
+                .ThenByDescending(o => o.ReleaseDate)
+                .ThenBy(o => o.Install.Method == InstallMethod.OpenUrl ? 1 : 0)
+                .ToList();
+
+            var best = useful.FirstOrDefault();
+            var status = (needsDriver, best) switch
+            {
+                (true, not null) => DriverStatus.MissingWithFix,
+                (true, null) => DriverStatus.MissingNoFix,
+                (false, not null) => DriverStatus.UpdateAvailable,
+                _ => DriverStatus.UpToDate,
+            };
+
+            reports.Add(new DeviceReport
+            {
+                Device = device,
+                Status = status,
+                BestOffer = best,
+                OtherOffers = useful.Skip(1).ToList(),
+            });
+        }
+
+        var known = new HashSet<string>(devices.Select(d => d.InstanceId), StringComparer.OrdinalIgnoreCase);
+        var standalone = offers
+            .Where(o => o.DeviceInstanceId is null || !known.Contains(o.DeviceInstanceId))
+            .ToList();
+
+        return new ScanResult
+        {
+            System = system,
+            Devices = reports
+                .OrderBy(r => r.Status switch
+                {
+                    DriverStatus.MissingWithFix => 0,
+                    DriverStatus.MissingNoFix => 1,
+                    DriverStatus.UpdateAvailable => 2,
+                    _ => 3,
+                })
+                .ThenBy(r => r.Device.DeviceClass, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(r => r.Device.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList(),
+            StandaloneOffers = standalone,
+            Sources = sourceReports,
+            CompletedAt = DateTimeOffset.Now,
+        };
+    }
+
+    internal static bool IsNewer(DriverOffer offer, DeviceInfo device)
+    {
+        if (offer.NewerThanInstalled is { } decided)
+        {
+            return decided;
+        }
+
+        var offered = DriverVersion.ParseOrNull(offer.EffectiveVersion);
+        var installed = DriverVersion.ParseOrNull(device.DriverVersion);
+        if (offered is null)
+        {
+            return false;
+        }
+
+        return installed is null || offered > installed;
+    }
+
+    private static int CompareNullable(DriverVersion? a, DriverVersion? b) => (a, b) switch
+    {
+        (null, null) => 0,
+        (null, _) => -1,
+        (_, null) => 1,
+        _ => a.CompareTo(b),
+    };
+
+    private bool SafeIsSupported(IDriverSource source, SystemInfo system)
+    {
+        try
+        {
+            return source.IsSupported(system);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.Error($"Source {source.Id} failed its support check", ex);
+            return false;
+        }
+    }
+
+    private async Task<(IReadOnlyList<DriverOffer> Offers, SourceReport Report)> RunSourceAsync(
+        IDriverSource source, SystemInfo system, IReadOnlyList<DeviceInfo> devices, IProgress<string>? status, CancellationToken ct)
+    {
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            status?.Report($"Checking {source.DisplayName}");
+            var offers = await source.FindOffersAsync(system, devices, status, ct).ConfigureAwait(false);
+            log.Info($"{source.Id}: {offers.Count} offers in {sw.Elapsed.TotalSeconds:0.0}s");
+            return (offers, new SourceReport(source.Id, source.DisplayName, true, offers.Count, null, sw.Elapsed));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            log.Error($"{source.Id} failed", ex);
+            return ([], new SourceReport(source.Id, source.DisplayName, false, 0, ex.Message, sw.Elapsed));
+        }
+    }
+}

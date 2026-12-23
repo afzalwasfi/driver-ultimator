@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>DriverUltimator.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WMI access on Windows. Every call site is guarded with OperatingSystem.IsWindows(). -->
+    <PackageReference Include="System.Management" Version="11.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DriverUltimator.Tests" />
+  </ItemGroup>
+
+</Project>

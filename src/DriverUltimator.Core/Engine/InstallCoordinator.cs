@@ -1,0 +1,106 @@
+using DriverUltimator.Core.Abstractions;
+using DriverUltimator.Core.Infrastructure;
+using DriverUltimator.Core.Models;
+
+namespace DriverUltimator.Core.Engine;
+
+/// <summary>
+/// Installs a batch of offers one at a time: restore point first (Windows), then for each offer
+/// download, verify hash and signature, install. One failure never stops the rest of the batch.
+/// </summary>
+public sealed class InstallCoordinator(
+    IDownloader downloader,
+    ISignatureVerifier signatures,
+    IDriverInstaller installer,
+    IRestorePointService restorePoints,
+    IAppLog log)
+{
+    public async Task<IReadOnlyList<InstallResult>> InstallAsync(
+        IReadOnlyList<DriverOffer> offers,
+        bool createRestorePoint,
+        IProgress<InstallProgress>? progress,
+        IProgress<string>? status,
+        CancellationToken ct)
+    {
+        var results = new List<InstallResult>(offers.Count);
+        if (offers.Count == 0)
+        {
+            return results;
+        }
+
+        if (createRestorePoint && restorePoints.IsSupported && offers.Any(o => o.Install.Method != InstallMethod.OpenUrl))
+        {
+            status?.Report("Creating a restore point");
+            var created = await restorePoints.CreateAsync("Driver Ultimator: before driver updates", ct).ConfigureAwait(false);
+            log.Info(created ? "Restore point created" : "Restore point was not created");
+            status?.Report(created ? "Restore point created" : "Windows did not create a restore point. Continuing.");
+        }
+
+        var batchDir = Path.Combine(AppPaths.DownloadDirectory, DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
+        Directory.CreateDirectory(batchDir);
+
+        foreach (var offer in offers)
+        {
+            ct.ThrowIfCancellationRequested();
+            status?.Report($"Installing {offer.Title}");
+            var result = await InstallOneAsync(offer, batchDir, progress, ct).ConfigureAwait(false);
+            log.Info($"{offer.SourceId} '{offer.Title}' {offer.Version}: {result.Stage} (exit {result.ExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"}) {result.Message}");
+            progress?.Report(new InstallProgress(offer, result.Stage, 1, result.Message));
+            results.Add(result);
+        }
+
+        return results;
+    }
+
+    private async Task<InstallResult> InstallOneAsync(DriverOffer offer, string batchDir, IProgress<InstallProgress>? progress, CancellationToken ct)
+    {
+        string? file = null;
+        try
+        {
+            if (offer.Download is { } download)
+            {
+                progress?.Report(new InstallProgress(offer, InstallStage.Downloading, 0));
+                var perOffer = new Progress<DownloadProgress>(p => progress?.Report(new InstallProgress(offer, InstallStage.Downloading, p.Fraction)));
+                file = await downloader.DownloadAsync(download, batchDir, perOffer, ct).ConfigureAwait(false);
+
+                progress?.Report(new InstallProgress(offer, InstallStage.Verifying));
+                if (signatures.IsSupported && RequiresSignature(file))
+                {
+                    var sig = signatures.Verify(file, download.ExpectedSigner);
+                    if (!sig.IsValid)
+                    {
+                        return new InstallResult(offer, InstallStage.Failed, null, $"Signature check failed: {sig.Error}");
+                    }
+                }
+            }
+
+            progress?.Report(new InstallProgress(offer, InstallStage.Installing));
+            var workDir = Path.Combine(batchDir, Sanitize(offer.SourceId + "-" + offer.Version));
+            Directory.CreateDirectory(workDir);
+            return await installer.InstallAsync(offer, file, workDir, progress, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            log.Error($"Install of {offer.Title} failed", ex);
+            return new InstallResult(offer, InstallStage.Failed, null, ex.Message);
+        }
+    }
+
+    private static bool RequiresSignature(string file)
+    {
+        var ext = Path.GetExtension(file);
+        return ext.Equals(".exe", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".cab", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".msi", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Sanitize(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        return new string([.. name.Select(c => invalid.Contains(c) ? '_' : c)]);
+    }
+}
