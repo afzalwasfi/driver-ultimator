@@ -17,6 +17,8 @@ public sealed class HttpDownloader : IDownloader
 {
     private const int MaxRetries = 3;
     private const int BufferSize = 81920;
+    private const long MinSizeSlack = 64L * 1024 * 1024;
+    private const long MaxUnknownSize = 8L * 1024 * 1024 * 1024;
     private static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(100);
 
     private readonly HttpClient _http;
@@ -182,6 +184,12 @@ public sealed class HttpDownloader : IDownloader
                 throw new HttpRequestException(DescribeStatus(spec, response.StatusCode), null, response.StatusCode);
             }
 
+            var limit = MaxBytes(spec.SizeBytes);
+            if (response.Content.Headers.ContentLength is { } length && length > limit)
+            {
+                throw TooLarge(spec, length);
+            }
+
             var total = response.Content.Headers.ContentLength ?? spec.SizeBytes;
             using var hash = expected?.CreateHash();
             var source = await response.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
@@ -206,6 +214,11 @@ public sealed class HttpDownloader : IDownloader
                         await target.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
                         hash?.AppendData(buffer, 0, read);
                         received += read;
+                        if (received > limit)
+                        {
+                            throw TooLarge(spec, received);
+                        }
+
                         if (sinceReport.Elapsed >= ProgressInterval)
                         {
                             progress?.Report(new DownloadProgress(received, total));
@@ -228,6 +241,20 @@ public sealed class HttpDownloader : IDownloader
             throw new TimeoutException($"The download stalled: no data arrived for {_stallTimeout.TotalSeconds:0} seconds.");
         }
     }
+
+    /// <summary>
+    /// The most bytes accepted for a download: the catalog size plus the same again (at least 64 MiB) as room
+    /// for a catalog that lists a stale size, or 8 GiB when no size is listed. Without it a server that never
+    /// ends its response, or announces a huge one, fills the disk before any hash can be checked.
+    /// </summary>
+    internal static long MaxBytes(long? catalogSize) =>
+        catalogSize is > 0 and var size ? size + Math.Max(size, MinSizeSlack) : MaxUnknownSize;
+
+    /// <summary>Not transient: retrying would only fetch the same oversized response again.</summary>
+    private static InvalidDataException TooLarge(DownloadSpec spec, long bytes) => new(
+        $"The server sent more data for {spec.FileName} than expected ({bytes:N0} bytes" +
+        (spec.SizeBytes is > 0 ? $"; the vendor's catalog lists {spec.SizeBytes:N0}" : string.Empty) +
+        "), so the download was stopped and deleted. Try again later.");
 
     private static string DescribeStatus(DownloadSpec spec, HttpStatusCode status)
     {

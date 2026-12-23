@@ -222,6 +222,50 @@ public sealed class HttpDownloaderTests : IDisposable
     }
 
     [Fact]
+    public async Task Announced_length_far_beyond_the_catalog_size_is_refused_before_writing()
+    {
+        var handler = new FakeHandler(_ => FakeHandler.WithStream(new EndlessStream(), 50L * 1024 * 1024 * 1024));
+
+        var ex = await Assert.ThrowsAsync<InvalidDataException>(() => Downloader(handler).DownloadAsync(Spec() with { SizeBytes = Payload.Length }, _dir, null, TestContext.Current.CancellationToken));
+
+        Assert.Contains("more data", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(1, handler.Calls);
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public async Task Body_without_a_length_is_cut_off_once_it_passes_the_limit()
+    {
+        var stream = new EndlessStream();
+        var handler = new FakeHandler(_ => FakeHandler.WithStream(stream, null));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => Downloader(handler).DownloadAsync(Spec() with { SizeBytes = Payload.Length }, _dir, null, TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, handler.Calls);
+        Assert.InRange(stream.Delivered, HttpDownloader.MaxBytes(Payload.Length), HttpDownloader.MaxBytes(Payload.Length) + 1024 * 1024);
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public void Size_limit_leaves_room_over_the_catalog_size_and_caps_unknown_sizes()
+    {
+        Assert.Equal(1000 + (64L * 1024 * 1024), HttpDownloader.MaxBytes(1000));
+        Assert.Equal(3L * 1024 * 1024 * 1024, HttpDownloader.MaxBytes(1536L * 1024 * 1024));
+        Assert.Equal(8L * 1024 * 1024 * 1024, HttpDownloader.MaxBytes(null));
+        Assert.Equal(8L * 1024 * 1024 * 1024, HttpDownloader.MaxBytes(0));
+    }
+
+    [Fact]
+    public async Task Body_matching_the_catalog_size_without_a_length_header_downloads()
+    {
+        var handler = new FakeHandler(_ => FakeHandler.WithStream(new MemoryStream(Payload), null));
+
+        var path = await Downloader(handler).DownloadAsync(Spec(sha256: Sha256(Payload)) with { SizeBytes = Payload.Length }, _dir, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(Payload, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task Cancelling_mid_download_leaves_no_partial_file()
     {
         using var cts = new CancellationTokenSource();
@@ -288,6 +332,46 @@ public sealed class HttpDownloaderTests : IDisposable
 
             return await base.ReadAsync(buffer[..Math.Min(buffer.Length, failAfter - (int)Position)], cancellationToken);
         }
+    }
+
+    /// <summary>Never ends: every read fills the buffer with zeros, as a misbehaving server streaming forever would.</summary>
+    private sealed class EndlessStream : Stream
+    {
+        public long Delivered { get; private set; }
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => Delivered; set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            Array.Clear(buffer, offset, count);
+            Delivered += count;
+            return count;
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            buffer.Span.Clear();
+            Delivered += buffer.Length;
+            return ValueTask.FromResult(buffer.Length);
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     /// <summary>Delivers <paramref name="cancelAfter"/> bytes, then cancels the caller's token and waits for it.</summary>
