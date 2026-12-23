@@ -39,10 +39,14 @@ AppSupportURL={#AppUrl}/issues
 AppUpdatesURL={#AppUrl}/releases
 AppCopyright=Copyright (c) 2026 {#AppPublisher}
 
+; Installs for the current user without administrator rights, in %LOCALAPPDATA%\Programs.
+; The dialog still offers an install for all users in Program Files. An upgrade reuses the
+; mode of the existing install without asking (UsePreviousPrivileges, on by default).
 DefaultDirName={autopf}\{#AppName}
 DisableProgramGroupPage=yes
-PrivilegesRequired=admin
+PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
+SetupMutex=DriverUltimatorSetup,Global\DriverUltimatorSetup
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -58,6 +62,8 @@ SolidCompression=yes
 OutputDir=..\dist
 OutputBaseFilename=DriverUltimator-Setup-{#AppVersion}-win-x64
 
+; Setup uses the Restart Manager to find a running copy and offers to close it.
+; The uninstaller has no such option, so [Code] checks for it below.
 CloseApplications=yes
 RestartApplications=no
 
@@ -75,8 +81,14 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; Releases up to 1.1.0 installed native debug symbols. Remove them on upgrade.
+Type: files; Name: "{app}\*.pdb"
+
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"
@@ -84,3 +96,36 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: deskto
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent shellexec
+
+[Code]
+// A running exe can't be opened for writing, so this also finds a copy running as administrator.
+function IsAppRunning(): Boolean;
+var
+  ExePath: String;
+  Stream: TFileStream;
+begin
+  Result := False;
+  ExePath := ExpandConstant('{app}\{#AppExeName}');
+  if not FileExists(ExePath) then
+    Exit;
+  try
+    Stream := TFileStream.Create(ExePath, fmOpenReadWrite or fmShareExclusive);
+    Stream.Free;
+  except
+    Result := True;
+  end;
+end;
+
+// The uninstaller can't close the app itself and would leave a running exe behind.
+function InitializeUninstall(): Boolean;
+begin
+  Result := True;
+  while IsAppRunning() do
+  begin
+    if SuppressibleMsgBox('{#AppName} is running. Close it, then choose Retry.', mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
+end;

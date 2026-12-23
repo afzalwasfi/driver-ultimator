@@ -18,6 +18,13 @@
 .PARAMETER SkipTests
     Skip "dotnet test".
 
+.NOTES
+    The exe's product version is stamped with the commit it was built from, such as
+    1.2.3+<commit>. The commit comes from git (on PATH or in %ProgramFiles%\Git), or from
+    GITHUB_SHA in GitHub Actions. Uncommitted changes add ".dirty" and a warning, so a local
+    build never claims to be a commit it isn't. In a tag build on GitHub Actions the tree
+    must be clean and HEAD must be the tagged commit.
+
 .EXAMPLE
     .\build.ps1
     .\build.ps1 -Version 1.2.0 -SkipTests
@@ -37,6 +44,8 @@ $Root = $PSScriptRoot
 $PropsFile = Join-Path $Root 'Directory.Build.props'
 $AppProject = Join-Path $Root 'src\DriverUltimator.App\DriverUltimator.App.csproj'
 $IssFile = Join-Path $Root 'installer\DriverUltimator.iss'
+$LicenseFile = Join-Path $Root 'LICENSE'
+$NoticesFile = Join-Path $Root 'THIRD-PARTY-NOTICES.txt'
 $PublishDir = Join-Path $Root 'publish\win-x64'
 $DistDir = Join-Path $Root 'dist'
 $Runtime = 'win-x64'
@@ -126,6 +135,90 @@ function Find-Iscc {
     Stop-Build 'Inno Setup 6 (ISCC.exe) was not found on PATH, in %LOCALAPPDATA%\Programs\Inno Setup 6 or in %ProgramFiles(x86)%\Inno Setup 6. Install it from https://jrsoftware.org/isdl.php'
 }
 
+function Find-Git {
+    $cmd = Get-Command 'git' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -ne $cmd) {
+        return $cmd.Source
+    }
+    $candidates = @()
+    foreach ($base in @($env:ProgramFiles, $env:ProgramW6432, $env:LOCALAPPDATA)) {
+        if ($base) {
+            $candidates += Join-Path $base 'Git\cmd\git.exe'
+            $candidates += Join-Path $base 'Programs\Git\cmd\git.exe'
+        }
+    }
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate) {
+            return $candidate
+        }
+    }
+    return $null
+}
+
+function Write-Warn([string] $Message) {
+    Write-Host "WARNING: $Message" -ForegroundColor Yellow
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        Write-Host "::warning::$Message"
+    }
+}
+
+# Returns the commit to stamp into the version (with ".dirty" for uncommitted changes),
+# or $null to leave it to the .NET SDK.
+function Get-SourceRevision {
+    $isTagBuild = ($env:GITHUB_ACTIONS -eq 'true') -and ($env:GITHUB_REF_TYPE -eq 'tag')
+    $git = Find-Git
+    $head = $null
+    $dirty = $false
+    if ($null -ne $git) {
+        # No stderr redirect (see Test-DotnetHasSdk). Outside a repository git prints an error and returns non-zero.
+        $out = & $git -C $Root rev-parse --verify HEAD
+        if ($LASTEXITCODE -eq 0 -and "$out" -match '^[0-9a-f]{40}$') {
+            $head = "$out"
+            $status = & $git -C $Root status --porcelain --untracked-files=no
+            if ($LASTEXITCODE -ne 0) {
+                Stop-Build 'git status failed.'
+            }
+            $dirty = @($status | Where-Object { $_ }).Count -gt 0
+        }
+    }
+    if ($null -eq $head -and $env:GITHUB_SHA -match '^[0-9a-f]{40}$') {
+        $head = $env:GITHUB_SHA
+    }
+    if ($null -eq $head) {
+        Write-Warn 'git was not found, so the version is not stamped with a commit by this script.'
+        return $null
+    }
+
+    if ($isTagBuild) {
+        # actions/checkout creates the tag ref locally. ^{commit} also resolves an annotated tag.
+        $expected = $env:GITHUB_SHA
+        if ($null -ne $git) {
+            $tagCommit = & $git -C $Root rev-parse --verify --quiet "refs/tags/$env:GITHUB_REF_NAME^{commit}"
+            if ($LASTEXITCODE -eq 0 -and $tagCommit) {
+                $expected = "$tagCommit"
+            }
+        }
+        if ($expected -and $head -ne $expected) {
+            Stop-Build "HEAD is $head but tag $env:GITHUB_REF_NAME is $expected."
+        }
+        if ($dirty) {
+            Stop-Build "The working tree has changes that are not in tag $env:GITHUB_REF_NAME."
+        }
+    }
+    elseif ($null -ne $git) {
+        $tagCommit = & $git -C $Root rev-parse --verify --quiet "refs/tags/v$Version^{commit}"
+        if ($LASTEXITCODE -eq 0 -and $tagCommit -and "$tagCommit" -ne $head) {
+            Write-Warn "Tag v$Version is $("$tagCommit".Substring(0, 7)), but this build is from $($head.Substring(0, 7))."
+        }
+    }
+
+    if ($dirty) {
+        Write-Warn 'The working tree has uncommitted changes. The version will end in ".dirty". Commit first for a release build.'
+        return "$head.dirty"
+    }
+    return $head
+}
+
 function Get-Sha256([string] $Path) {
     $sha = [System.Security.Cryptography.SHA256]::Create()
     $stream = [System.IO.File]::OpenRead($Path)
@@ -160,6 +253,11 @@ if (-not (Test-Path -LiteralPath $AppProject)) {
 if (-not (Test-Path -LiteralPath $IssFile)) {
     Stop-Build "Installer script not found at $IssFile."
 }
+foreach ($doc in @($LicenseFile, $NoticesFile)) {
+    if (-not (Test-Path -LiteralPath $doc)) {
+        Stop-Build "$doc not found. The packages must ship it."
+    }
+}
 
 $dotnet = Find-Dotnet
 $iscc = Find-Iscc
@@ -167,9 +265,12 @@ $iscc = Find-Iscc
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
 
+$SourceRevision = Get-SourceRevision
+
 Write-Host "Driver Ultimator $Version ($Configuration, $Runtime)"
 Write-Host "dotnet: $dotnet"
 Write-Host "ISCC:   $iscc"
+Write-Host "Commit: $(if ($SourceRevision) { $SourceRevision } else { '(from the .NET SDK)' })"
 
 Push-Location $Root
 try {
@@ -187,7 +288,7 @@ try {
     if (Test-Path -LiteralPath $PublishDir) {
         Remove-Item -LiteralPath $PublishDir -Recurse -Force
     }
-    Invoke-Native $dotnet @(
+    $publishArgs = @(
         'publish', $AppProject,
         '-c', $Configuration,
         '-r', $Runtime,
@@ -197,11 +298,26 @@ try {
         '-p:DebugType=none',
         "-p:Version=$Version",
         '-o', $PublishDir
-    ) 'dotnet publish'
+    )
+    if ($SourceRevision) {
+        # A global property, so it wins over the commit the SDK reads from .git.
+        $publishArgs += "-p:SourceRevisionId=$SourceRevision"
+    }
+    Invoke-Native $dotnet $publishArgs 'dotnet publish'
 
     $exePath = Join-Path $PublishDir $ExeName
     if (-not (Test-Path -LiteralPath $exePath)) {
         Stop-Build "Publish did not produce $exePath. Check the App project's AssemblyName."
+    }
+
+    # SkiaSharp and HarfBuzzSharp ship native .pdb files (about 100 MB) that publish copies
+    # even with DebugType=none. Users don't need them, so keep them out of the packages.
+    Get-ChildItem -LiteralPath $PublishDir -Filter '*.pdb' -File -Recurse | Remove-Item -Force
+
+    $productVersion = (Get-Item -LiteralPath $exePath).VersionInfo.ProductVersion
+    Write-Host "Product version: $productVersion"
+    if ($SourceRevision -and -not ($productVersion.StartsWith($Version) -and $productVersion.EndsWith($SourceRevision))) {
+        Stop-Build "$ExeName has product version '$productVersion', expected $Version with commit $SourceRevision."
     }
 
     New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
@@ -232,12 +348,24 @@ try {
 
     # --- 4. Portable zip ------------------------------------------------------
     Write-Step 'Creating portable zip'
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::CreateFromDirectory(
         $PublishDir,
         $zipPath,
         [System.IO.Compression.CompressionLevel]::Optimal,
         $false)
+    # The licenses go next to the exe, as the installer does.
+    $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Update)
+    try {
+        foreach ($doc in @(@($LicenseFile, 'LICENSE.txt'), @($NoticesFile, 'THIRD-PARTY-NOTICES.txt'))) {
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $zip, $doc[0], $doc[1], [System.IO.Compression.CompressionLevel]::Optimal)
+        }
+    }
+    finally {
+        $zip.Dispose()
+    }
 
     # --- 5. Checksums ---------------------------------------------------------
     Write-Step 'Writing SHA256SUMS-windows.txt'
