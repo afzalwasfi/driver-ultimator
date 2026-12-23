@@ -74,7 +74,8 @@ function Get-PropsVersion {
 
 function Test-DotnetHasSdk([string] $Path) {
     # A runtime-only install answers "dotnet --list-sdks" with nothing.
-    $sdks = & $Path --list-sdks 2>$null
+    # No stderr redirect: in Windows PowerShell 5.1 that turns any stderr line into a terminating error.
+    $sdks = & $Path --list-sdks
     return ($LASTEXITCODE -eq 0) -and (@($sdks | Where-Object { $_ -match '^\d' }).Count -gt 0)
 }
 
