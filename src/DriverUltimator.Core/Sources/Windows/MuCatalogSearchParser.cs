@@ -63,6 +63,30 @@ internal static partial class MuCatalogSearchParser
     }
 
     /// <summary>
+    /// The catalog's error number ("8DDD0010") when it answered with its error page instead of results. That page
+    /// comes with HTTP 200 and has no result rows, so without this check it reads like "nothing found". It is what
+    /// the catalog serves when it is overloaded, and for searches its request filter rejects, such as text with
+    /// "&lt;" or "&amp;#" in it.
+    /// </summary>
+    public static string? ErrorNumber(string html)
+    {
+        if (!html.Contains("id=\"errorPageDisplayedError\"", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var m = ErrorNumberRegex().Match(html);
+        return m.Success ? m.Groups[1].Value : "unknown";
+    }
+
+    /// <summary>How many result pages there are: 40 for "1 - 25 of 1000 (page 1 of 40)"; 1 when the page does not say.</summary>
+    public static int PageCount(string html)
+    {
+        var m = PageCountRegex().Match(html);
+        return m.Success && int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var pages) && pages > 0 ? pages : 1;
+    }
+
+    /// <summary>
     /// The version written in a title: "Intel Corporation - Display - 31.0.101.2121" or
     /// "Realtek Driver Update (10.79.50.1003)". The last dotted number wins.
     /// </summary>
@@ -98,6 +122,12 @@ internal static partial class MuCatalogSearchParser
 
     [GeneratedRegex("<[^>]+>")]
     private static partial Regex TagRegex();
+
+    [GeneratedRegex(@"Error number:\s*(?:</span>)?\s*([0-9A-Fa-f]{8})")]
+    private static partial Regex ErrorNumberRegex();
+
+    [GeneratedRegex(@"\(page \d+ of (\d+)\)")]
+    private static partial Regex PageCountRegex();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex SpaceRegex();

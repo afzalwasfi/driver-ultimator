@@ -71,7 +71,7 @@ public sealed class MicrosoftUpdateCatalogSource : IDriverSource
 
         // Walk each device's candidates best first and keep the first whose details page lists one of
         // the device's own hardware IDs (search hits include other PC makers' builds).
-        var details = new ConcurrentDictionary<string, Lazy<Task<IReadOnlyList<string>?>>>(StringComparer.OrdinalIgnoreCase);
+        var details = new ConcurrentDictionary<string, Lazy<Task<MuCatalogDetails?>>>(StringComparer.OrdinalIgnoreCase);
         using var gate = new SemaphoreSlim(Concurrency);
         var chosen = new ConcurrentBag<(DeviceInfo Device, MuCatalogRow Row)>();
         await Parallel.ForEachAsync(
@@ -89,7 +89,7 @@ public sealed class MicrosoftUpdateCatalogSource : IDriverSource
                     ? (results.GetValueOrDefault(entry.Queries[0]) ?? []).Select(r => r.UpdateId).ToHashSet(StringComparer.OrdinalIgnoreCase)
                     : [];
                 var ranked = MuCatalogSelection.Rank(rows, entry.Device, build, system.Architecture);
-                var row = await FirstSupportedAsync(ranked, boardHits, entry.Device, details, gate, token).ConfigureAwait(false);
+                var row = await FirstSupportedAsync(ranked, boardHits, entry.Device, system.Architecture, details, gate, token).ConfigureAwait(false);
                 if (row is not null)
                 {
                     chosen.Add((entry.Device, row));
@@ -143,7 +143,9 @@ public sealed class MicrosoftUpdateCatalogSource : IDriverSource
         return plan;
     }
 
-    internal static Uri SearchUrl(string hardwareId) => new(BaseUrl + "Search.aspx?q=" + Uri.EscapeDataString(hardwareId));
+    /// <summary>A search, or one of its later result pages (<paramref name="page"/> counts from 0; the catalog shows 25 rows a page).</summary>
+    internal static Uri SearchUrl(string query, int page = 0) =>
+        new(BaseUrl + "Search.aspx?q=" + Uri.EscapeDataString(query) + (page > 0 ? "&p=" + page.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty));
 
     internal static Uri DetailsUrl(string updateId) => new(BaseUrl + "ScopedViewInline.aspx?updateid=" + Uri.EscapeDataString(updateId));
 
@@ -173,16 +175,18 @@ public sealed class MicrosoftUpdateCatalogSource : IDriverSource
     };
 
     /// <summary>
-    /// The first candidate whose supported hardware IDs include the device. Rows of the same package (same
-    /// version and size, listed once per Windows target) are skipped once one of them was refused. Candidates
-    /// that only the chip search found are checked up to <see cref="MaxDetailChecksPerDevice"/> packages;
-    /// <paramref name="boardHits"/> (found by the SUBSYS search) are always checked.
+    /// The first candidate whose supported hardware IDs include the device and whose architecture fits this PC.
+    /// Rows of the same package (same version and size, listed once per Windows target) are skipped once one of
+    /// them was refused. Candidates that only the chip search found are checked up to
+    /// <see cref="MaxDetailChecksPerDevice"/> packages; <paramref name="boardHits"/> (found by the SUBSYS search)
+    /// are always checked.
     /// </summary>
     private async Task<MuCatalogRow?> FirstSupportedAsync(
         IReadOnlyList<MuCatalogRow> candidates,
         IReadOnlySet<string> boardHits,
         DeviceInfo device,
-        ConcurrentDictionary<string, Lazy<Task<IReadOnlyList<string>?>>> cache,
+        string architecture,
+        ConcurrentDictionary<string, Lazy<Task<MuCatalogDetails?>>> cache,
         SemaphoreSlim gate,
         CancellationToken ct)
     {
@@ -200,10 +204,15 @@ public sealed class MicrosoftUpdateCatalogSource : IDriverSource
                 continue;
             }
 
-            var ids = await cache.GetOrAdd(row.UpdateId, id => new Lazy<Task<IReadOnlyList<string>?>>(() => FetchSupportedIdsAsync(id, gate, ct))).Value.ConfigureAwait(false);
-            if (ids is not null && MuCatalogDetailsParser.SupportsDevice(ids, device))
+            var details = await cache.GetOrAdd(row.UpdateId, id => new Lazy<Task<MuCatalogDetails?>>(() => FetchDetailsAsync(id, gate, ct))).Value.ConfigureAwait(false);
+            if (details is not null && MuCatalogDetailsParser.SupportsDevice(details.HardwareIds, device))
             {
-                return row;
+                if (MuCatalogDetailsParser.FitsArchitecture(details.Architecture, architecture))
+                {
+                    return row;
+                }
+
+                _log.Info($"mucatalog: skipping update {row.UpdateId} ({row.Title}): it is built for {details.Architecture}, not {architecture}.");
             }
 
             refused.Add((row.Version, row.SizeBytes));
@@ -212,29 +221,38 @@ public sealed class MicrosoftUpdateCatalogSource : IDriverSource
         return null;
     }
 
-    private async Task<IReadOnlyList<string>?> FetchSupportedIdsAsync(string updateId, SemaphoreSlim gate, CancellationToken ct)
+    private async Task<MuCatalogDetails?> FetchDetailsAsync(string updateId, SemaphoreSlim gate, CancellationToken ct)
     {
         await gate.WaitAsync(ct).ConfigureAwait(false);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(QueryTimeout);
         try
         {
-            var html = await WindowsHttp.GetStringAsync(_http, DetailsUrl(updateId), timeout.Token).ConfigureAwait(false);
-            return MuCatalogDetailsParser.SupportedHardwareIds(html);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            _log.Warn($"mucatalog: the details of update {updateId} took too long and were skipped.");
-            return null;
-        }
-        catch (HttpRequestException ex)
-        {
-            _log.Warn($"mucatalog: could not read the details of update {updateId}: {ex.Message}");
-            return null;
+            return await ReadDetailsAsync(_http, _log, updateId, ct).ConfigureAwait(false);
         }
         finally
         {
             gate.Release();
+        }
+    }
+
+    /// <summary>Reads one update's details page. Failures and timeouts are logged and give null.</summary>
+    internal static async Task<MuCatalogDetails?> ReadDetailsAsync(HttpClient http, IAppLog log, string updateId, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(QueryTimeout);
+        try
+        {
+            var html = await WindowsHttp.GetStringAsync(http, DetailsUrl(updateId), timeout.Token).ConfigureAwait(false);
+            return MuCatalogDetails.Parse(html);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            log.Warn($"mucatalog: the details of update {updateId} took too long and were skipped.");
+            return null;
+        }
+        catch (HttpRequestException ex)
+        {
+            log.Warn($"mucatalog: could not read the details of update {updateId}: {ex.Message}");
+            return null;
         }
     }
 
@@ -246,6 +264,12 @@ public sealed class MicrosoftUpdateCatalogSource : IDriverSource
         try
         {
             var html = await WindowsHttp.GetStringAsync(_http, SearchUrl(query), timeout.Token).ConfigureAwait(false);
+            if (MuCatalogSearchParser.ErrorNumber(html) is { } error)
+            {
+                _log.Warn($"mucatalog: the search for {query} failed: the catalog answered with its error page (error {error}).");
+                return null;
+            }
+
             return MuCatalogSearchParser.Parse(html);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)

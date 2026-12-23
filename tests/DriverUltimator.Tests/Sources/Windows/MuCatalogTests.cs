@@ -38,6 +38,23 @@ public class MuCatalogSearchParserTests
         Assert.DoesNotContain(rows, r => r.Products.Contains("  ", StringComparison.Ordinal) || r.Products.Contains("&amp;", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void The_catalog_error_page_is_recognised_and_is_not_an_empty_result()
+    {
+        var html = Fixture.Read("windows", "mucatalog-search-error.html");
+
+        Assert.Equal("8DDD0010", MuCatalogSearchParser.ErrorNumber(html));
+        Assert.Empty(MuCatalogSearchParser.Parse(html));
+        Assert.Null(MuCatalogSearchParser.ErrorNumber(Fixture.Read("windows", "mucatalog-search-5917.html")));
+    }
+
+    [Fact]
+    public void Reads_the_page_count()
+    {
+        Assert.Equal(40, MuCatalogSearchParser.PageCount(Fixture.Read("search", "mucatalog-search-24fd-page1-excerpt.html")));
+        Assert.Equal(1, MuCatalogSearchParser.PageCount("<html></html>"));
+    }
+
     [Theory]
     [InlineData("Intel Corporation - Display - 31.0.101.2121", "31.0.101.2121")]
     [InlineData("Realtek Driver Update (10.79.50.1003)", "10.79.50.1003")]
@@ -104,6 +121,55 @@ public class MuCatalogSelectionTests
             [@"HDAUDIO\FUNC_01&VEN_10EC&DEV_0236&SUBSYS_103C83B2", @"HDAUDIO\FUNC_01&VEN_10EC&DEV_0236"],
             MuCatalogSelection.QueriesFor(TestSystems.Device("a", @"HDAUDIO\FUNC_01&VEN_10EC&DEV_0236&SUBSYS_103C83B2&REV_1000")));
         Assert.Equal([@"ACPI\INT3400"], MuCatalogSelection.QueriesFor(TestSystems.Device("a", @"ACPI\INT3400", @"*INT3400")));
+    }
+
+    [Fact]
+    public void Acpi_ids_are_searched_in_the_short_form_the_catalog_knows()
+    {
+        // Windows 10 lists the long form first; the catalog finds nothing for it.
+        Assert.Equal(
+            [@"ACPI\INT33A0"],
+            MuCatalogSelection.QueriesFor(TestSystems.Device("a", @"ACPI\VEN_INT&DEV_33A0", @"ACPI\INT33A0", "*INT33A0")));
+        Assert.Equal(
+            [@"ACPI\80860F14"],
+            MuCatalogSelection.QueriesFor(TestSystems.Device("a", @"ACPI\VEN_8086&DEV_0F14", @"ACPI\80860F14", "*80860F14")));
+        Assert.Null(MuCatalogSelection.CatalogAcpiId(@"PCI\VEN_8086&DEV_24FD"));
+    }
+
+    [Theory]
+    [InlineData(@"BTHLE\DEV_A4C3F0123456")]
+    [InlineData(@"BTHENUM\DEV_A4C3F0123456")]
+    [InlineData(@"BTHLEDEVICE\{00001800-0000-1000-8000-00805F9B34FB}_DEV_A4C3F0123456")]
+    [InlineData(@"BTHENUM\{0000110B-0000-1000-8000-00805F9B34FB}_LOCALMFG&000F_A4C3F0123456")]
+    [InlineData(@"SWD\RADIO\A4:C3:F0:12:34:56")]
+    [InlineData(@"1394\0800460300A1B2C3")]
+    public void Ids_with_a_device_address_are_recognised(string id) => Assert.True(MuCatalogSelection.HasDeviceAddress(id));
+
+    [Theory]
+    [InlineData(@"BTHENUM\{0000110B-0000-1000-8000-00805F9B34FB}_VID&0001004C_PID&2004")]
+    [InlineData(@"BTHENUM\{0000110B-0000-1000-8000-00805F9B34FB}_LOCALMFG&000F")]
+    [InlineData(@"BTHLE\DEV_VID&02045E_PID&0B13_REV&0509")]
+    [InlineData(@"BTHLEDEVICE\{00001812-0000-1000-8000-00805F9B34FB}_DEV_VID&02045E_PID&0B13_REV&0509")]
+    [InlineData(@"BTH\MS_BTHLE")]
+    [InlineData(@"PCI\VEN_8086&DEV_24FD&SUBSYS_10108086&REV_78")]
+    [InlineData(@"HDAUDIO\FUNC_01&VEN_10EC&DEV_0236&SUBSYS_103C83B2&REV_1000")]
+    [InlineData(@"USB\VID_04F2&PID_B5EE&REV_9237&MI_00")]
+    [InlineData(@"ACPI\VEN_INT&DEV_33A0")]
+    public void Ordinary_ids_have_no_device_address(string id) => Assert.False(MuCatalogSelection.HasDeviceAddress(id));
+
+    [Fact]
+    public void Ids_with_a_device_address_are_never_searched()
+    {
+        var headset = TestSystems.Device(
+            "headset",
+            @"BTHENUM\DEV_A4C3F0123456",
+            @"BTHENUM\{0000111E-0000-1000-8000-00805F9B34FB}_VID&0001004C_PID&2004") with { DeviceClass = "Bluetooth" };
+        var mouse = TestSystems.Device("mouse", @"BTHLE\DEV_A4C3F0123456") with { DeviceClass = "Bluetooth" };
+
+        Assert.Equal([@"BTHENUM\{0000111E-0000-1000-8000-00805F9B34FB}_VID&0001004C_PID&2004"], MuCatalogSelection.QueriesFor(headset));
+        Assert.Empty(MuCatalogSelection.QueriesFor(mouse));
+        var queries = MicrosoftUpdateCatalogSource.PlanQueries([headset, mouse]).SelectMany(p => p.Queries).ToList();
+        Assert.DoesNotContain(queries, q => q.Contains("A4C3F0123456", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -197,6 +263,27 @@ public class MuCatalogDetailsParserTests
     [Fact]
     public void Page_without_the_list_gives_nothing() =>
         Assert.Empty(MuCatalogDetailsParser.SupportedHardwareIds("<html></html>"));
+
+    [Fact]
+    public void Reads_the_architecture()
+    {
+        // One title and version, two builds: the catalog's results do not tell them apart.
+        Assert.Equal("AMD64", MuCatalogDetailsParser.Architecture(Fixture.Read("windows", "mucatalog-details-4381ef7a.html")));
+        Assert.Equal("X86", MuCatalogDetailsParser.Architecture(Fixture.Read("windows", "mucatalog-details-7bd9aaca.html")));
+        Assert.Null(MuCatalogDetailsParser.Architecture(Fixture.Read("windows", "mucatalog-details-0b6e69ff.html")));
+    }
+
+    [Theory]
+    [InlineData("AMD64", "x64", true)]
+    [InlineData("X86", "x64", false)]
+    [InlineData("ARM64", "x64", false)]
+    [InlineData("ARM64", "arm64", true)]
+    [InlineData("AMD64", "arm64", false)]
+    [InlineData("X86", "x86", true)]
+    [InlineData("AMD64, X86", "x64", true)]
+    [InlineData(null, "x64", true)]
+    public void Architecture_must_match_the_pc(string? architecture, string system, bool expected) =>
+        Assert.Equal(expected, MuCatalogDetailsParser.FitsArchitecture(architecture, system));
 }
 
 public class MuCatalogDownloadDialogTests
@@ -271,6 +358,55 @@ public class MicrosoftUpdateCatalogSourceTests
         var body = WebUtility.UrlDecode(handler.Bodies[handler.Requests.IndexOf(post)]);
         Assert.Equal($$"""updateIDs=[{"size":0,"languages":"","uidInfo":"{{HpBuild2121}}","updateID":"{{HpBuild2121}}"}]""", body);
     }
+
+    [Fact]
+    public async Task An_x86_build_with_the_same_title_and_ids_is_skipped_on_x64()
+    {
+        // Live rows for HDAUDIO\FUNC_01&VEN_14F1&DEV_2008: 8.65.320.20 comes as X86 (6f825e20, listed first)
+        // and AMD64 (28cec138), both listing SUBSYS_103C836E. The board search is not served (404).
+        const string X86Build = "6f825e20-f272-48a4-b2be-cc945cdb7d51";
+        const string Amd64Build = "28cec138-53c6-46bc-9f1a-ee8fce29e6d9";
+        var handler = new FakeHttpHandler()
+            .Add(MicrosoftUpdateCatalogSource.SearchUrl(@"HDAUDIO\FUNC_01&VEN_14F1&DEV_2008").AbsoluteUri, Fixture.Read("windows", "mucatalog-search-14f1-2008-excerpt.html"), mediaType: "text/html")
+            .Add("https://catalog.update.microsoft.com/DownloadDialog.aspx", Fixture.Read("windows", "mucatalog-downloaddialog.html"), mediaType: "text/html");
+        foreach (var id in new[] { "4381ef7a-bcbb-44f3-b388-cfd200e64643", "7bd9aaca-352a-4fdc-a8f7-3ae4e483b1ed", X86Build, Amd64Build })
+        {
+            handler.Add(MicrosoftUpdateCatalogSource.DetailsUrl(id).AbsoluteUri, Fixture.Read("windows", $"mucatalog-details-{id[..8]}.html"), mediaType: "text/html");
+        }
+
+        var audio = TestSystems.Device(
+            @"HDAUDIO\FUNC_01&VEN_14F1&DEV_2008&SUBSYS_103C836E&REV_1001\4&1",
+            @"HDAUDIO\FUNC_01&VEN_14F1&DEV_2008&SUBSYS_103C836E&REV_1001",
+            @"HDAUDIO\FUNC_01&VEN_14F1&DEV_2008&SUBSYS_103C836E") with { DeviceClass = "MEDIA", Manufacturer = "Conexant" };
+        var source = new MicrosoftUpdateCatalogSource(new HttpClient(handler), new FakeProcessRunner(), NullAppLog.Instance, Path.GetTempPath());
+
+        var offer = Assert.Single(await source.FindOffersAsync(TestSystems.HpEliteBook840G5, [audio], null, TestContext.Current.CancellationToken));
+
+        Assert.Equal("8.65.320.20", offer.Version);
+        Assert.Equal(MicrosoftUpdateCatalogSource.DetailsUrl(Amd64Build), offer.DetailsUrl);
+        Assert.Contains(handler.Requests, r => r.RequestUri == MicrosoftUpdateCatalogSource.DetailsUrl(X86Build));
+    }
+
+    [Fact]
+    public async Task The_catalog_error_page_counts_as_a_failed_search()
+    {
+        var error = Fixture.Read("windows", "mucatalog-search-error.html");
+        var handler = new FakeHttpHandler()
+            .Add(MicrosoftUpdateCatalogSource.SearchUrl(@"PCI\VEN_8086&DEV_5917&SUBSYS_83B2103C").AbsoluteUri, error, mediaType: "text/html")
+            .Add(MicrosoftUpdateCatalogSource.SearchUrl(@"PCI\VEN_8086&DEV_5917").AbsoluteUri, error, mediaType: "text/html");
+        var log = new ListLog();
+        var source = new MicrosoftUpdateCatalogSource(new HttpClient(handler), new FakeProcessRunner(), log, Path.GetTempPath());
+
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            source.FindOffersAsync(TestSystems.HpEliteBook840G5, [TestSystems.Uhd620], null, TestContext.Current.CancellationToken));
+        Assert.Contains(log.Lines, l => l.StartsWith("WARN", StringComparison.Ordinal) && l.Contains("8DDD0010", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Later_result_pages_have_their_own_address() =>
+        Assert.Equal(
+            "https://catalog.update.microsoft.com/Search.aspx?q=PCI%5CVEN_8086%26DEV_24FD&p=2",
+            MicrosoftUpdateCatalogSource.SearchUrl(@"PCI\VEN_8086&DEV_24FD", 2).AbsoluteUri);
 
     [Fact]
     public async Task Unreachable_catalog_is_reported_as_an_error()

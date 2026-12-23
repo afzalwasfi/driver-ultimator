@@ -47,13 +47,24 @@ internal static partial class MuCatalogSelection
     /// the chip alone (VEN&amp;DEV). Both are searched and pooled: the SUBSYS search finds builds made for this
     /// board, the chip search finds generic builds but also other PC makers' builds, which is why every candidate's
     /// supported hardware IDs are checked before it is offered (see <see cref="MuCatalogDetailsParser"/>).
+    /// ACPI IDs are searched in their short form (see <see cref="CatalogAcpiId"/>). IDs that carry a device address
+    /// are never sent (see <see cref="HasDeviceAddress"/>): the first ID without one is used, and a device whose IDs
+    /// all carry one is not searched.
     /// </summary>
     public static IReadOnlyList<string> QueriesFor(DeviceInfo device)
     {
-        var first = device.HardwareIds.FirstOrDefault(id => !string.IsNullOrWhiteSpace(id))?.Trim().ToUpperInvariant();
+        var first = device.HardwareIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id.Trim().ToUpperInvariant())
+            .FirstOrDefault(id => !HasDeviceAddress(id));
         if (first is null)
         {
             return [];
+        }
+
+        if (CatalogAcpiId(first) is { } acpi)
+        {
+            return [acpi];
         }
 
         var queries = new List<string>(2);
@@ -77,6 +88,36 @@ internal static partial class MuCatalogSelection
         }
 
         return queries;
+    }
+
+    /// <summary>
+    /// True when a hardware ID carries a device's own address, which must not leave the PC: Bluetooth IDs such as
+    /// "BTHLE\DEV_A4C3F0123456" or "BTHENUM\DEV_A4C3F0123456" name the device's MAC address, and so does any run of
+    /// 12 or more hex digits or a colon/dash separated MAC. The 12-digit last block of a GUID ("{0000110B-0000-1000-
+    /// 8000-00805F9B34FB}", a Bluetooth service class) is not an address. The VID/PID forms that Windows lists next to
+    /// them ("BTHENUM\{...}_VID&amp;0001004C_PID&amp;2004", "BTHLE\DEV_VID&amp;02045E_PID&amp;0B13") are safe to send.
+    /// </summary>
+    public static bool HasDeviceAddress(string hardwareId)
+    {
+        if (BluetoothDeviceIdRegex().IsMatch(hardwareId))
+        {
+            return true;
+        }
+
+        var withoutGuids = GuidRegex().Replace(hardwareId, "-");
+        return HexRunRegex().IsMatch(withoutGuids) || SeparatedMacRegex().IsMatch(withoutGuids);
+    }
+
+    /// <summary>
+    /// "ACPI\VEN_INT&amp;DEV_33A0" becomes "ACPI\INT33A0"; null for anything else. Windows 10 lists ACPI devices
+    /// with the long form first (then "ACPI\INT33A0" and "*INT33A0"), but the catalog only indexes the short form:
+    /// in December 2026 "ACPI\VEN_INT&amp;DEV_33A0" and "ACPI\VEN_HPQ&amp;DEV_6007" found nothing, while
+    /// "ACPI\INT33A0" found 2 updates and "ACPI\HPQ6007" 109.
+    /// </summary>
+    public static string? CatalogAcpiId(string hardwareId)
+    {
+        var m = AcpiLongIdRegex().Match(hardwareId.Trim());
+        return m.Success ? $@"ACPI\{m.Groups[1].Value}{m.Groups[2].Value}".ToUpperInvariant() : null;
     }
 
     /// <summary>The ID cut down to bus, vendor and device: "PCI\VEN_8086&amp;DEV_5917&amp;SUBSYS_..&amp;REV_07" gives "PCI\VEN_8086&amp;DEV_5917".</summary>
@@ -171,4 +212,20 @@ internal static partial class MuCatalogSelection
 
     [GeneratedRegex("&(?:REV|SUBSYS)_[0-9A-F]+", RegexOptions.IgnoreCase)]
     private static partial Regex RevOrSubsysRegex();
+
+    [GeneratedRegex(@"^ACPI\\VEN_([0-9A-Z]+)&DEV_([0-9A-Z]+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex AcpiLongIdRegex();
+
+    // BTHENUM\DEV_<address>, BTHLE\DEV_<address>, BTHLEDEVICE\..._DEV_<address>; but not the DEV_VID&... form.
+    [GeneratedRegex(@"^BTH\w*\\(?:.*_)?DEV_(?!VID&)", RegexOptions.IgnoreCase)]
+    private static partial Regex BluetoothDeviceIdRegex();
+
+    [GeneratedRegex(@"\{?[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\}?", RegexOptions.IgnoreCase)]
+    private static partial Regex GuidRegex();
+
+    [GeneratedRegex("(?<![0-9A-F])[0-9A-F]{12,}(?![0-9A-F])", RegexOptions.IgnoreCase)]
+    private static partial Regex HexRunRegex();
+
+    [GeneratedRegex("[0-9A-F]{2}(?:[:-][0-9A-F]{2}){5}", RegexOptions.IgnoreCase)]
+    private static partial Regex SeparatedMacRegex();
 }

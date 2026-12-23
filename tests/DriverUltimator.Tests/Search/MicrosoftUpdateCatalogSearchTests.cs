@@ -165,6 +165,80 @@ public class MicrosoftUpdateCatalogSearchTests
     }
 
     [Fact]
+    public async Task Later_pages_are_read_when_the_first_has_too_few_packages()
+    {
+        // Live: "PCI\VEN_8086&DEV_24FD" has 1000 rows on 40 pages; page 1 is 2 packages, page 2 adds more.
+        const string Wifi = @"PCI\VEN_8086&DEV_24FD";
+        var handler = new FakeHttpHandler()
+            .Add(MicrosoftUpdateCatalogSource.SearchUrl(Wifi).AbsoluteUri, Fixture.Read("search", "mucatalog-search-24fd-page1-excerpt.html"), mediaType: "text/html")
+            .Add(MicrosoftUpdateCatalogSource.SearchUrl(Wifi).AbsoluteUri + "&p=1", Fixture.Read("search", "mucatalog-search-24fd-page2-excerpt.html"), mediaType: "text/html")
+            .Add(DownloadDialogUrl, Fixture.Read("windows", "mucatalog-downloaddialog.html"), mediaType: "text/html");
+        var search = new MicrosoftUpdateCatalogSearch(new HttpClient(handler), NullAppLog.Instance, "x64");
+
+        var offers = await search.SearchAsync(Wifi, 20, null, TestContext.Current.CancellationToken);
+
+        Assert.True(offers.Count > 2, $"only {offers.Count} offers");
+        Assert.Contains(offers, o => o.Version == "22.140.0.3");
+        var pages = handler.Requests.Select(r => r.RequestUri!.AbsoluteUri).Where(u => u.Contains("Search.aspx", StringComparison.Ordinal)).ToList();
+
+        // Page 3 is not served, which ends the reading without failing the search.
+        Assert.Equal(3, pages.Count);
+        Assert.EndsWith("&p=2", pages[2], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task No_more_pages_are_read_once_there_are_enough_packages()
+    {
+        const string Wifi = @"PCI\VEN_8086&DEV_24FD";
+        var handler = new FakeHttpHandler()
+            .Add(MicrosoftUpdateCatalogSource.SearchUrl(Wifi).AbsoluteUri, Fixture.Read("search", "mucatalog-search-24fd-page1-excerpt.html"), mediaType: "text/html")
+            .Add(DownloadDialogUrl, Fixture.Read("windows", "mucatalog-downloaddialog.html"), mediaType: "text/html");
+        var search = new MicrosoftUpdateCatalogSearch(new HttpClient(handler), NullAppLog.Instance, "x64");
+
+        Assert.Equal(2, (await search.SearchAsync(Wifi, 2, null, TestContext.Current.CancellationToken)).Count);
+        Assert.Single(handler.Requests, r => r.RequestUri!.AbsoluteUri.Contains("Search.aspx", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Builds_for_another_architecture_are_left_out()
+    {
+        // Live: Conexant 8.65.320.70 and 8.65.320.20 each come as an AMD64 and an X86 build under one title.
+        const string Conexant = @"HDAUDIO\FUNC_01&VEN_14F1&DEV_2008";
+        var handler = new FakeHttpHandler()
+            .Add(MicrosoftUpdateCatalogSource.SearchUrl(Conexant).AbsoluteUri, Fixture.Read("windows", "mucatalog-search-14f1-2008-excerpt.html"), mediaType: "text/html")
+            .Add(DownloadDialogUrl, Fixture.Read("windows", "mucatalog-downloaddialog.html"), mediaType: "text/html");
+        foreach (var id in new[] { "4381ef7a-bcbb-44f3-b388-cfd200e64643", "ce54da51-f516-4766-a9c4-7dc32af077b5", "6f825e20-f272-48a4-b2be-cc945cdb7d51", "28cec138-53c6-46bc-9f1a-ee8fce29e6d9" })
+        {
+            handler.Add(MicrosoftUpdateCatalogSource.DetailsUrl(id).AbsoluteUri, Fixture.Read("windows", $"mucatalog-details-{id[..8]}.html"), mediaType: "text/html");
+        }
+
+        var search = new MicrosoftUpdateCatalogSearch(new HttpClient(handler), NullAppLog.Instance, "x64");
+
+        var offers = await search.SearchAsync(Conexant, 10, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [MicrosoftUpdateCatalogSource.DetailsUrl("4381ef7a-bcbb-44f3-b388-cfd200e64643"), MicrosoftUpdateCatalogSource.DetailsUrl("28cec138-53c6-46bc-9f1a-ee8fce29e6d9")],
+            offers.Select(o => o.DetailsUrl));
+    }
+
+    [Fact]
+    public async Task The_catalog_error_page_is_an_error_not_an_empty_result()
+    {
+        var handler = new FakeHttpHandler().Add(MicrosoftUpdateCatalogSource.SearchUrl(Query).AbsoluteUri, Fixture.Read("windows", "mucatalog-search-error.html"), mediaType: "text/html");
+        var search = new MicrosoftUpdateCatalogSearch(new HttpClient(handler), NullAppLog.Instance);
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => search.SearchAsync(Query, 10, null, TestContext.Current.CancellationToken));
+        Assert.Contains("8DDD0010", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Realtek <audio>", "Realtek audio")]
+    [InlineData("&#8265 wifi", "8265 wifi")]
+    [InlineData(@"  PCI\VEN_8086&DEV_24FD ", @"PCI\VEN_8086&DEV_24FD")]
+    public void Text_the_catalog_rejects_is_taken_out(string query, string expected) =>
+        Assert.Equal(expected, MicrosoftUpdateCatalogSearch.CleanQuery(query));
+
+    [Fact]
     public void Firmware_rows_are_flagged()
     {
         var row = Row("Panasonic Corporation Firmware Driver Update (15.0.55.2751)", "Drivers (Firmware)", "Windows 10, version 1903 and later, Servicing Drivers", new DateOnly(2026, 1, 1), "15.0.55.2751");

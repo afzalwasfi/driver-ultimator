@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using DriverUltimator.Core.Abstractions;
 using DriverUltimator.Core.Models;
 using DriverUltimator.Core.Sources.Windows;
@@ -14,24 +16,41 @@ internal sealed record MuCatalogPackage(MuCatalogRow Row, string Targets, bool F
 /// <summary>
 /// Free-text driver search on the Microsoft Update Catalog (https://catalog.update.microsoft.com). Names such as
 /// "Intel Wireless-AC 9560" and hardware IDs such as "PCI\VEN_8086&amp;DEV_9DF0" both go straight to the catalog's
-/// search. The catalog answers with its first 25 rows only, so one search gives a handful of packages.
+/// search. The catalog shows 25 rows a page, newest first, and a hardware ID often has hundreds of rows (one per
+/// Windows target and PC maker), so later pages are read until there are enough packages.
 /// </summary>
-public sealed class MicrosoftUpdateCatalogSearch : IDriverSearch
+public sealed partial class MicrosoftUpdateCatalogSearch : IDriverSearch
 {
     /// <summary>Shorter queries are not sent: the catalog would answer with unrelated updates.</summary>
     internal const int MinQueryLength = 3;
 
     internal const int Concurrency = 4;
 
+    /// <summary>
+    /// Result pages read at most per search. "PCI\VEN_8086&amp;DEV_24FD" has 1000 rows on 40 pages, and its first
+    /// page holds only 2 packages.
+    /// </summary>
+    internal const int MaxPages = 4;
+
     private readonly HttpClient _http;
     private readonly IAppLog _log;
+    private readonly string _architecture;
 
-    public MicrosoftUpdateCatalogSearch(HttpClient http, IAppLog log)
+    /// <param name="http">Shared client.</param>
+    /// <param name="log">Log.</param>
+    /// <param name="architecture">"x64", "arm64" or "x86": packages built for another one are left out. Defaults to this PC's.</param>
+    public MicrosoftUpdateCatalogSearch(HttpClient http, IAppLog log, string? architecture = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(log);
         _http = http;
         _log = log;
+        _architecture = architecture ?? RuntimeInformation.OSArchitecture switch
+        {
+            Architecture.Arm64 => "arm64",
+            Architecture.X86 => "x86",
+            _ => "x64",
+        };
     }
 
     public string Id => "mucatalog";
@@ -40,41 +59,97 @@ public sealed class MicrosoftUpdateCatalogSearch : IDriverSearch
 
     public async Task<IReadOnlyList<DriverOffer>> SearchAsync(string query, int limit, IProgress<string>? status, CancellationToken ct)
     {
-        var text = query?.Trim() ?? string.Empty;
+        var text = CleanQuery(query);
         if (text.Length < MinQueryLength || limit <= 0)
         {
             return [];
         }
 
         status?.Report("Searching the Microsoft Update Catalog");
-        var html = await FetchSearchPageAsync(text, ct).ConfigureAwait(false);
-        var rows = MuCatalogSearchParser.Parse(html);
-        var packages = Collapse(rows).Take(limit).ToList();
+        var rows = await FetchRowsAsync(text, limit, ct).ConfigureAwait(false);
+        var packages = Collapse(rows);
         if (packages.Count == 0)
         {
             _log.Info($"mucatalog: \"{text}\" found {rows.Count} rows and no driver packages.");
             return [];
         }
 
-        // Rows of one package share one file, so one lookup per package is enough.
-        status?.Report($"Looking up {packages.Count} downloads");
-        var downloads = new MuCatalogDownload?[packages.Count];
-        await Parallel.ForEachAsync(
-            Enumerable.Range(0, packages.Count),
-            new ParallelOptions { MaxDegreeOfParallelism = Concurrency, CancellationToken = ct },
-            async (i, token) => downloads[i] = await MicrosoftUpdateCatalogSource.ResolveDownloadAsync(_http, _log, packages[i].Row.UpdateId, token).ConfigureAwait(false)).ConfigureAwait(false);
+        status?.Report($"Looking up {Math.Min(limit, packages.Count)} downloads");
+        var offers = await ResolveAsync(packages, limit, ct).ConfigureAwait(false);
+        _log.Info($"mucatalog: \"{text}\" found {rows.Count} rows, {packages.Count} packages, {offers.Count} offered.");
+        return offers;
+    }
 
-        var offers = new List<DriverOffer>(packages.Count);
-        for (var i = 0; i < packages.Count; i++)
+    /// <summary>
+    /// The query as sent: trimmed, with "&lt;", "&gt;" and "&amp;#" taken out. The catalog's request filter
+    /// rejects those and answers with its error page ("Realtek &lt;audio&gt;" gave error 8DDD0010).
+    /// </summary>
+    internal static string CleanQuery(string? query) =>
+        SpaceRegex().Replace(UnsafeRegex().Replace(query ?? string.Empty, " "), " ").Trim();
+
+    /// <summary>
+    /// The rows of the first result pages: more pages are read, one at a time, while the packages found are fewer
+    /// than <paramref name="limit"/>, up to <see cref="MaxPages"/>. A later page that fails ends the reading with
+    /// what was found; a failed first page throws.
+    /// </summary>
+    private async Task<List<MuCatalogRow>> FetchRowsAsync(string text, int limit, CancellationToken ct)
+    {
+        var html = await FetchSearchPageAsync(text, 0, ct).ConfigureAwait(false);
+        var rows = MuCatalogSearchParser.Parse(html).ToList();
+        var pages = Math.Min(MuCatalogSearchParser.PageCount(html), MaxPages);
+        for (var page = 1; page < pages && Collapse(rows).Count < limit; page++)
         {
-            if (downloads[i] is { } download)
+            try
             {
-                offers.Add(ToOffer(packages[i], download));
+                rows.AddRange(MuCatalogSearchParser.Parse(await FetchSearchPageAsync(text, page, ct).ConfigureAwait(false)));
+            }
+            catch (HttpRequestException ex)
+            {
+                _log.Warn($"mucatalog: page {page + 1} of \"{text}\" could not be read: {ex.Message}");
+                break;
             }
         }
 
-        _log.Info($"mucatalog: \"{text}\" found {rows.Count} rows, {packages.Count} packages, {offers.Count} with a download.");
+        return rows;
+    }
+
+    /// <summary>
+    /// Offers for the first <paramref name="limit"/> packages, best first, that are built for this PC's architecture
+    /// and have a download. Each package's details page gives its architecture (the results do not), and rows of
+    /// one package share one file, so one download lookup per package is enough. Packages that are left out make
+    /// room for the next ones.
+    /// </summary>
+    private async Task<List<DriverOffer>> ResolveAsync(IReadOnlyList<MuCatalogPackage> packages, int limit, CancellationToken ct)
+    {
+        var offers = new List<DriverOffer>(Math.Min(limit, packages.Count));
+        var next = 0;
+        while (offers.Count < limit && next < packages.Count)
+        {
+            var batch = packages.Skip(next).Take(limit - offers.Count).ToList();
+            next += batch.Count;
+            var results = new DriverOffer?[batch.Count];
+            await Parallel.ForEachAsync(
+                Enumerable.Range(0, batch.Count),
+                new ParallelOptions { MaxDegreeOfParallelism = Concurrency, CancellationToken = ct },
+                async (i, token) => results[i] = await ResolveAsync(batch[i], token).ConfigureAwait(false)).ConfigureAwait(false);
+            offers.AddRange(results.OfType<DriverOffer>());
+        }
+
         return offers;
+    }
+
+    private async Task<DriverOffer?> ResolveAsync(MuCatalogPackage package, CancellationToken ct)
+    {
+        var updateId = package.Row.UpdateId;
+        var details = await MicrosoftUpdateCatalogSource.ReadDetailsAsync(_http, _log, updateId, ct).ConfigureAwait(false);
+        if (!MuCatalogDetailsParser.FitsArchitecture(details?.Architecture, _architecture))
+        {
+            _log.Info($"mucatalog: leaving out update {updateId} ({package.Row.Title}): it is built for {details!.Architecture}, not {_architecture}.");
+            return null;
+        }
+
+        var download = await MicrosoftUpdateCatalogSource.ResolveDownloadAsync(_http, _log, updateId, ct).ConfigureAwait(false);
+        return download is null ? null : ToOffer(package, download);
     }
 
     /// <summary>
@@ -133,19 +208,36 @@ public sealed class MicrosoftUpdateCatalogSearch : IDriverSearch
         return new MuCatalogPackage(row, description, targets.Count > 0 && !isArm);
     }
 
-    /// <summary>One search. Failures and timeouts throw <see cref="HttpRequestException"/> with a readable message.</summary>
-    private async Task<string> FetchSearchPageAsync(string query, CancellationToken ct)
+    /// <summary>
+    /// One result page. Failures, timeouts and the catalog's error page throw <see cref="HttpRequestException"/>
+    /// with a readable message.
+    /// </summary>
+    private async Task<string> FetchSearchPageAsync(string query, int page, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(MicrosoftUpdateCatalogSource.QueryTimeout);
+        string html;
         try
         {
-            return await WindowsHttp.GetStringAsync(_http, MicrosoftUpdateCatalogSource.SearchUrl(query), timeout.Token).ConfigureAwait(false);
+            html = await WindowsHttp.GetStringAsync(_http, MicrosoftUpdateCatalogSource.SearchUrl(query, page), timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
             throw new HttpRequestException(
                 $"The Microsoft Update Catalog did not answer within {MicrosoftUpdateCatalogSource.QueryTimeout.TotalSeconds:0} seconds. Try again later.", ex);
         }
+
+        if (MuCatalogSearchParser.ErrorNumber(html) is { } error)
+        {
+            throw new HttpRequestException($"The Microsoft Update Catalog could not run this search (error {error}). Try again later, or try other words.");
+        }
+
+        return html;
     }
+
+    [GeneratedRegex("[<>]|&#")]
+    private static partial Regex UnsafeRegex();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex SpaceRegex();
 }
