@@ -30,7 +30,7 @@ Driver Ultimator is a free, open-source driver updater for Windows 10, Windows 1
 | Windows 10 / 11 (x64) | [Installer (`DriverUltimator-Setup-<version>-win-x64.exe`)](https://github.com/afzalwasfi/driver-ultimator/releases/latest) | Recommended. Adds a Start menu entry and an uninstaller. |
 | Windows 10 / 11 (x64) | [Portable zip (`DriverUltimator-<version>-win-x64-portable.zip`)](https://github.com/afzalwasfi/driver-ultimator/releases/latest) | Unzip and run `DriverUltimator.exe`. Nothing to install. |
 | Debian / Ubuntu (x64) | [`.deb` package (`driver-ultimator_<version>_amd64.deb`)](https://github.com/afzalwasfi/driver-ultimator/releases/latest) | Ubuntu 22.04 or newer, Debian 12 or newer. |
-| Any x64 Linux | [AppImage (`DriverUltimator-<version>-x86_64.AppImage`)](https://github.com/afzalwasfi/driver-ultimator/releases/latest) | Single file. Make it executable and run it. |
+| Other x64 Linux | [AppImage (`DriverUltimator-<version>-x86_64.AppImage`)](https://github.com/afzalwasfi/driver-ultimator/releases/latest) | Single file. Make it executable and run it. Needs the usual desktop libraries (X11, fontconfig, ICU, OpenSSL 3), which most desktop distributions already have. |
 
 Every release includes `SHA256SUMS.txt`. Check your download with `sha256sum -c SHA256SUMS.txt --ignore-missing` on Linux, or `Get-FileHash <file>` in PowerShell on Windows.
 
@@ -67,7 +67,7 @@ chmod +x DriverUltimator-<version>-x86_64.AppImage
 | ubuntu-drivers | Linux (Ubuntu and derivatives) | Proprietary graphics, Wi-Fi and other drivers Ubuntu recommends | APT signature checks |
 | Distribution packages | Linux | Driver and firmware packages from your distribution's repositories | Your package manager's signature checks |
 
-**Why not just Windows Update?** Windows Update often lags weeks or months behind the drivers that PC and chip makers publish themselves, and it may not offer a driver at all for some devices. Driver Ultimator goes to the manufacturers first. The Microsoft Update Catalog is only used when it actually has a newer version than the manufacturer's own catalog.
+**Why not just Windows Update?** Windows Update often lags behind the drivers that PC and chip makers publish themselves. Driver Ultimator goes to the manufacturers first. The Microsoft Update Catalog is only used when it actually has a newer version than the manufacturer's own catalog.
 
 ## Safety
 
