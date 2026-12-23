@@ -136,10 +136,30 @@ public class DeviceMapperTests
     [InlineData(1, false, DeviceState.MissingDriver)]
     [InlineData(1, true, DeviceState.Problem)]
     [InlineData(10, true, DeviceState.Problem)]
-    [InlineData(22, true, DeviceState.Problem)]
+    [InlineData(31, true, DeviceState.Problem)]
     [InlineData(43, true, DeviceState.Problem)]
+    // Not a driver fault: disabled (22), disabled by firmware (29), restart pending (14), being removed (21),
+    // prepared for safe removal (47). The installed driver is fine, so the device must not show as missing one.
+    [InlineData(22, true, DeviceState.Ok)]
+    [InlineData(29, true, DeviceState.Ok)]
+    [InlineData(14, true, DeviceState.Ok)]
+    [InlineData(21, true, DeviceState.Ok)]
+    [InlineData(47, true, DeviceState.Ok)]
+    [InlineData(22, false, DeviceState.MissingDriver)]
     public void Problem_codes_map_to_states(int? code, bool hasDriver, DeviceState expected) =>
         Assert.Equal(expected, DeviceMapper.StateOf(code, hasDriver));
+
+    [Fact]
+    public void Disabled_device_keeps_its_problem_code()
+    {
+        var entity = new PnpEntityRow(@"PCI\VEN_8086&DEV_24FD\1", "Wi-Fi", "Net", "Intel", [@"PCI\VEN_8086&DEV_24FD"], [], 22, true);
+        var driver = new SignedDriverRow(@"PCI\VEN_8086&DEV_24FD\1", "22.200.0.6", null, "Intel", "oem46.inf");
+
+        var device = DeviceMapper.ToDevice(entity, driver);
+
+        Assert.Equal(DeviceState.Ok, device.State);
+        Assert.Equal(22, device.ProblemCode);
+    }
 
     [Fact]
     public void Non_present_devices_are_dropped()
@@ -147,6 +167,27 @@ public class DeviceMapperTests
         var entity = new PnpEntityRow(@"USB\VID_0781&PID_5581\1234", "SanDisk", "DiskDrive", null, [@"USB\VID_0781&PID_5581"], [], 45, false);
 
         Assert.Empty(DeviceMapper.Map([entity], []));
+    }
+
+    [Theory]
+    [InlineData(45)] // CM_PROB_PHANTOM: remembered, not connected
+    [InlineData(24)] // CM_PROB_DEVICE_NOT_THERE
+    public void Phantom_devices_are_dropped_even_without_a_present_flag(int code)
+    {
+        // Win32_PnPEntity.Present can be missing (null); the problem code alone says the device is not there.
+        var entity = new PnpEntityRow(@"USB\VID_0781&PID_5581\1234", "SanDisk", "DiskDrive", null, [@"USB\VID_0781&PID_5581"], [], code, null);
+
+        Assert.Empty(DeviceMapper.Map([entity], []));
+    }
+
+    [Fact]
+    public void A_device_listed_twice_is_kept_once()
+    {
+        var row = new PnpEntityRow(@"PCI\VEN_8086&DEV_24FD\1", "Wi-Fi", "Net", "Intel", [@"PCI\VEN_8086&DEV_24FD"], [], 0, true);
+
+        var device = Assert.Single(DeviceMapper.Map([row, row with { DeviceId = @"pci\ven_8086&dev_24fd\1 " }], []));
+
+        Assert.Equal(@"PCI\VEN_8086&DEV_24FD\1", device.InstanceId);
     }
 
     [Theory]
