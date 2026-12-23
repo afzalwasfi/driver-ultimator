@@ -430,9 +430,6 @@ test-results/
 .AppleDouble
 .LSOverride
 
-# Folder icon files are named "Icon\r". A bare "Icon" would also ignore any file or folder named icon.
-Icon[\r]
-
 
 # Thumbnails
 ._*
