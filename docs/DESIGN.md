@@ -1,6 +1,6 @@
 # Design
 
-Driver Ultimator is for people who want working drivers without risk. The interface should feel calm, plain and trustworthy. Its look comes from the thing it looks after: the circuit board. That means solder-mask green, silkscreen white, and the gold edge connector that plugs a card into a slot.
+Driver Ultimator is for people who want working drivers without risk. The interface should feel calm, plain and trustworthy. Its look comes from the thing it looks after: the circuit board. That means solder-mask green, silkscreen white, and the edge connector whose contacts plug a card into a slot.
 
 ![Results, light](screenshot-light.png)
 
