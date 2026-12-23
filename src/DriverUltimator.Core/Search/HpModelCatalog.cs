@@ -18,21 +18,27 @@ public sealed class HpModelCatalog : IModelCatalog
     private readonly string _cacheDirectory;
     private readonly CatalogCache _cache;
     private readonly CabExtractor _cab;
+    private readonly TimeProvider _time;
     private readonly SemaphoreSlim _loadGate = new(1, 1);
 
     /// <summary>One listing at a time: two loads of the same reference catalog would extract into the same folder.</summary>
     private readonly SemaphoreSlim _listGate = new(1, 1);
 
-    /// <summary>Listings already read, by catalog address, so switching Windows versions back and forth is instant.</summary>
-    private readonly Dictionary<Uri, IReadOnlyList<DriverOffer>> _listings = [];
+    /// <summary>
+    /// Listings already read, by catalog address, so switching Windows versions back and forth is instant. Like
+    /// the platform list, a listing is read again once it is older than <see cref="CatalogCache.MaxAge"/>, so an
+    /// app left open does not keep showing SoftPaqs HP has since replaced.
+    /// </summary>
+    private readonly Dictionary<Uri, (IReadOnlyList<DriverOffer> Offers, DateTimeOffset ReadAt)> _listings = [];
     private volatile HpPlatforms? _platforms;
 
-    public HpModelCatalog(HttpClient http, IProcessRunner runner, IAppLog log, string cacheDirectory)
+    public HpModelCatalog(HttpClient http, IProcessRunner runner, IAppLog log, string cacheDirectory, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(log);
         _log = log;
         _cacheDirectory = cacheDirectory;
-        _cache = new CatalogCache(http, cacheDirectory);
+        _time = time ?? TimeProvider.System;
+        _cache = new CatalogCache(http, cacheDirectory, _time);
         _cab = new CabExtractor(runner);
     }
 
@@ -68,9 +74,9 @@ public sealed class HpModelCatalog : IModelCatalog
         await _listGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (_listings.TryGetValue(url, out var known))
+            if (_listings.TryGetValue(url, out var known) && IsFresh(known.ReadAt))
             {
-                return known;
+                return known.Offers;
             }
 
             _log.Info($"hp: listing every SoftPaq for {model.Name} ({model.Key}) from {url}");
@@ -80,12 +86,12 @@ public sealed class HpModelCatalog : IModelCatalog
             _log.Info($"hp: {offers.Count} SoftPaqs for {model.Name} on {os.Display}.");
 
             // A few listings are plenty to keep; each is a few hundred offers at most.
-            if (_listings.Count >= 8)
+            if (_listings.Count >= 8 && !_listings.ContainsKey(url))
             {
                 _listings.Clear();
             }
 
-            _listings[url] = offers;
+            _listings[url] = (offers, _time.GetUtcNow());
             return offers;
         }
         finally
@@ -117,12 +123,13 @@ public sealed class HpModelCatalog : IModelCatalog
     }
 
     /// <summary>
-    /// The parsed platform list, loaded once per instance. Concurrent first calls share one load; a load
-    /// that fails or is cancelled is not kept, so the next call tries again.
+    /// The parsed platform list, loaded once per instance and again once it is older than
+    /// <see cref="CatalogCache.MaxAge"/>. Concurrent first calls share one load; a load that fails or is
+    /// cancelled is not kept, so the next call tries again.
     /// </summary>
     private async Task<HpPlatforms> PlatformsAsync(CancellationToken ct)
     {
-        if (_platforms is { } loaded)
+        if (_platforms is { } loaded && IsFresh(loaded.ReadAt))
         {
             return loaded;
         }
@@ -130,19 +137,27 @@ public sealed class HpModelCatalog : IModelCatalog
         await _loadGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (_platforms is null)
+            if (_platforms is not { } current || !IsFresh(current.ReadAt))
             {
                 var doc = await LoadXmlAsync(PlatformListUrl, "hp/platformList.cab", ct).ConfigureAwait(false);
-                _platforms = HpPlatforms.Parse(doc);
-                _log.Info($"hp: the platform list names {_platforms.Models.Count} platforms.");
+                current = HpPlatforms.Parse(doc, _time.GetUtcNow());
+                _platforms = current;
+                _log.Info($"hp: the platform list names {current.Models.Count} platforms.");
             }
 
-            return _platforms;
+            return current;
         }
         finally
         {
             _loadGate.Release();
         }
+    }
+
+    /// <summary>True while something read at <paramref name="readAt"/> is younger than the on-disk cache's limit.</summary>
+    private bool IsFresh(DateTimeOffset readAt)
+    {
+        var age = _time.GetUtcNow() - readAt;
+        return age < CatalogCache.MaxAge && age > -CatalogCache.MaxAge;
     }
 
     private async Task<XDocument> LoadXmlAsync(Uri url, string cacheKey, CancellationToken ct)
@@ -165,17 +180,20 @@ public sealed class HpModelCatalog : IModelCatalog
     /// </summary>
     private sealed class HpPlatforms
     {
-        private HpPlatforms(IReadOnlyList<ModelEntry> models, IReadOnlyDictionary<string, IReadOnlyList<HpOsRelease>> releases)
+        private HpPlatforms(IReadOnlyList<ModelEntry> models, IReadOnlyDictionary<string, IReadOnlyList<HpOsRelease>> releases, DateTimeOffset readAt)
         {
             Models = models;
             Releases = releases;
+            ReadAt = readAt;
         }
 
         public IReadOnlyList<ModelEntry> Models { get; }
 
         public IReadOnlyDictionary<string, IReadOnlyList<HpOsRelease>> Releases { get; }
 
-        public static HpPlatforms Parse(XDocument platformList)
+        public DateTimeOffset ReadAt { get; }
+
+        public static HpPlatforms Parse(XDocument platformList, DateTimeOffset readAt)
         {
             var models = new List<ModelEntry>();
             var releases = new Dictionary<string, IReadOnlyList<HpOsRelease>>(StringComparer.OrdinalIgnoreCase);
@@ -196,7 +214,7 @@ public sealed class HpModelCatalog : IModelCatalog
                 releases[key] = HpPlatformList.ReleasesOf(platform);
             }
 
-            return new HpPlatforms(models, releases);
+            return new HpPlatforms(models, releases, readAt);
         }
     }
 }

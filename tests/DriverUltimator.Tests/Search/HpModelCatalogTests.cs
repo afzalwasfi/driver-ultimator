@@ -162,6 +162,30 @@ public class HpModelCatalogTests
     }
 
     [Fact]
+    public async Task A_listing_and_the_platform_list_are_read_again_once_older_than_the_cache_limit()
+    {
+        using var dir = new TempDir();
+        var clock = new ManualClock(DateTimeOffset.UtcNow);
+        var handler = new FakeHttpHandler()
+            .Add(PlatformListUrl, PlatformList)
+            .Add(Reference83b2Url, Reference83b2);
+        var catalog = new HpModelCatalog(new HttpClient(handler), new FakeProcessRunner(), NullAppLog.Instance, dir.Path, clock);
+        var model = (await catalog.FindModelsAsync("EliteBook 840 G5", 1, Ct))[0];
+        var windows10 = (await catalog.GetOsOptionsAsync(model, Ct)).Single(o => o.Id == "10.0.22H2");
+
+        var first = await catalog.GetDriversAsync(model, windows10, null, Ct);
+        clock.Advance(TimeSpan.FromHours(23));
+        Assert.Same(first, await catalog.GetDriversAsync(model, windows10, null, Ct));
+        clock.Advance(TimeSpan.FromHours(2));
+        var again = await catalog.GetDriversAsync(model, windows10, null, Ct);
+
+        Assert.NotSame(first, again);
+        Assert.Equal(first.Count, again.Count);
+        Assert.Equal(2, handler.Requests.Count(r => r.RequestUri!.AbsoluteUri == Reference83b2Url));
+        Assert.Equal(2, handler.Requests.Count(r => r.RequestUri!.AbsoluteUri == PlatformListUrl));
+    }
+
+    [Fact]
     public async Task Unknown_os_or_another_catalogs_model_is_refused()
     {
         using var dir = new TempDir();
@@ -177,6 +201,15 @@ public class HpModelCatalogTests
     private sealed class ListProgress(List<string> lines) : IProgress<string>
     {
         public void Report(string value) => lines.Add(value);
+    }
+
+    private sealed class ManualClock(DateTimeOffset start) : TimeProvider
+    {
+        private DateTimeOffset _now = start;
+
+        public void Advance(TimeSpan by) => _now += by;
+
+        public override DateTimeOffset GetUtcNow() => _now;
     }
 }
 
