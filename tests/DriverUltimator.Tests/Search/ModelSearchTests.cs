@@ -24,6 +24,7 @@ public class ModelSearchTests
     [InlineData("elitebook 840g5")]
     [InlineData("EliteBook-840/G5")]
     [InlineData("  ELITEBOOK   840  g5 ")]
+    [InlineData("EliteBook840G5")]
     public void Word_order_case_and_punctuation_do_not_matter(string query)
     {
         var match = Assert.Single(Find(query, EliteBook840G5));
