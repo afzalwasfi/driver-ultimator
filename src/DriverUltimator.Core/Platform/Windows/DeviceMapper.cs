@@ -36,6 +36,19 @@ internal static class DeviceMapper
     public const int ProblemNotConfigured = 1;
 
     /// <summary>
+    /// Problem codes that are not a fault of the installed driver: restart pending (14, CM_PROB_NEED_RESTART,
+    /// typical right after a driver install), being removed (21), disabled (22), disabled by the firmware (29)
+    /// and prepared for safe removal (47).
+    /// </summary>
+    private static readonly HashSet<int> NotDriverProblems = [14, 21, 22, 29, 47];
+
+    /// <summary>
+    /// Problem code 45 (CM_PROB_PHANTOM): Windows remembers the device but it is not connected. Code 24 is
+    /// not used for this, because Windows also reports it for present hardware that lacks drivers.
+    /// </summary>
+    public const int ProblemPhantom = 45;
+
+    /// <summary>
     /// Enumerators that only ever create software or virtual devices: software-device and root-enumerated
     /// devices (WAN miniports, audio endpoints, print queues, VPN adapters, Hyper-V infrastructure),
     /// storage volumes and snapshots, the HAL, and the device tree root.
@@ -70,9 +83,17 @@ internal static class DeviceMapper
         }
 
         var devices = new List<DeviceInfo>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entity in entities)
         {
             if (string.IsNullOrWhiteSpace(entity.DeviceId) || entity.Present == false || !IsPhysical(entity.DeviceId, entity.PnpClass))
+            {
+                continue;
+            }
+
+            // Present is missing on some systems; the phantom problem code then says the device is gone.
+            // One instance ID is one device: a repeated row would give the device two reports.
+            if ((entity.Present is null && entity.ConfigManagerErrorCode == ProblemPhantom) || !seen.Add(entity.DeviceId.Trim()))
             {
                 continue;
             }
@@ -142,13 +163,17 @@ internal static class DeviceMapper
     /// <summary>
     /// 0 is OK. 28 is "no driver installed". 1 ("not configured correctly") is what Windows reports for some
     /// devices that never got a driver, so it counts as missing when no driver is bound and as a problem otherwise.
-    /// Every other non-zero code (10 cannot start, 22 disabled, 43 stopped, ...) is a problem with an installed driver.
+    /// Codes that say nothing about the driver (disabled, restart pending, ...) count as OK when a driver is
+    /// bound: otherwise a disabled device shows as missing a driver, and a device waiting for the restart after
+    /// a driver install is offered the same driver again. The code itself stays in <see cref="DeviceInfo.ProblemCode"/>.
+    /// Every other non-zero code (10 cannot start, 31 failed to load, 43 stopped, ...) is a problem with an installed driver.
     /// </summary>
     public static DeviceState StateOf(int? problemCode, bool hasDriver) => problemCode switch
     {
         null or 0 => DeviceState.Ok,
         ProblemNoDriver => DeviceState.MissingDriver,
         ProblemNotConfigured when !hasDriver => DeviceState.MissingDriver,
+        { } code when NotDriverProblems.Contains(code) => hasDriver ? DeviceState.Ok : DeviceState.MissingDriver,
         _ => DeviceState.Problem,
     };
 

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using DriverUltimator.Core.Abstractions;
 using DriverUltimator.Core.Models;
+using DriverUltimator.Core.Sources.Windows;
 using DriverUltimator.Core.Versioning;
 
 namespace DriverUltimator.Core.Engine;
@@ -15,6 +16,8 @@ public sealed class ScanEngine(
     IReadOnlyList<IDriverSource> sources,
     IAppLog log)
 {
+    private const string NvidiaVendorId = "10DE";
+
     public async Task<ScanResult> ScanAsync(IProgress<string>? status, CancellationToken ct)
     {
         status?.Report("Reading system details");
@@ -52,7 +55,7 @@ public sealed class ScanEngine(
 
             var useful = (candidates ?? [])
                 .Where(o => needsDriver || IsNewer(o, device))
-                .OrderByDescending(o => DriverVersion.ParseOrNull(o.EffectiveVersion), Comparer<DriverVersion?>.Create(CompareNullable))
+                .OrderByDescending(o => VersionFor(device, o.EffectiveVersion), Comparer<DriverVersion?>.Create(CompareNullable))
                 .ThenByDescending(o => o.ReleaseDate)
                 .ThenBy(o => o.Install.Method == InstallMethod.OpenUrl ? 1 : 0)
                 .ToList();
@@ -107,19 +110,37 @@ public sealed class ScanEngine(
             return decided;
         }
 
-        var offered = DriverVersion.ParseOrNull(offer.EffectiveVersion);
-        var installed = DriverVersion.ParseOrNull(device.DriverVersion);
+        var offered = VersionFor(device, offer.EffectiveVersion);
+        var installed = VersionFor(device, device.DriverVersion);
         if (offered is null)
         {
             return false;
         }
 
-        if (installed is not null && IsOlderThanInstalledByDate(offer, device))
+        if (installed is null)
+        {
+            return true;
+        }
+
+        // A version written as a date ("2024-08-13") says nothing against a dotted one: read as 2024.8.13
+        // it would beat 31.0.101.2130 on every scan. Compare it with the installed driver's date instead.
+        if (offered.IsDate != installed.IsDate)
+        {
+            return offered.IsDate && device.DriverDate is { } installedDate &&
+                new DateOnly((int)offered.Parts[0], (int)offered.Parts[1], (int)offered.Parts[2]) > installedDate;
+        }
+
+        if (IsOlderThanInstalledByDate(offer, device))
         {
             return false;
         }
 
-        return installed is null || offered > installed;
+        if (IsNewerThanInstalledByDate(offer, device))
+        {
+            return true;
+        }
+
+        return offered > installed;
     }
 
     /// <summary>
@@ -130,20 +151,55 @@ public sealed class ScanEngine(
     /// Microsoft's inbox drivers are left out: a vendor driver that matches the exact hardware ID
     /// outranks them whatever its date. One day of slack absorbs time zone rounding.
     /// </summary>
-    internal static bool IsOlderThanInstalledByDate(DriverOffer offer, DeviceInfo device)
+    internal static bool IsOlderThanInstalledByDate(DriverOffer offer, DeviceInfo device) =>
+        DaysNewerThanInstalled(offer, device) is < -1;
+
+    /// <summary>
+    /// The other half of the same rule: a driver dated after the vendor driver in use is the one Windows
+    /// picks, even when its number is lower. Intel restarted the Thunderbolt driver's numbering with the
+    /// DCH driver (1.41.1379.0 from 2023 replaces 17.4.78.21 from 2018 on the same hardware ID). Once it is
+    /// installed the dates are equal, so it is not offered again. Microsoft's inbox drivers are left out,
+    /// for the reason above: whether a vendor driver replaces one depends on the IDs matched, not the date.
+    /// </summary>
+    internal static bool IsNewerThanInstalledByDate(DriverOffer offer, DeviceInfo device) =>
+        DaysNewerThanInstalled(offer, device) is > 1;
+
+    /// <summary>Days between the offered and the installed driver date, or null when either is unknown or the installed driver is Microsoft's.</summary>
+    private static int? DaysNewerThanInstalled(DriverOffer offer, DeviceInfo device)
     {
         if (offer.DriverDate is not { } offeredDate || device.DriverDate is not { } installedDate)
         {
-            return false;
+            return null;
         }
 
         if (device.DriverProvider is null || device.DriverProvider.Contains("Microsoft", StringComparison.OrdinalIgnoreCase))
         {
-            return false;
+            return null;
         }
 
-        return offeredDate.DayNumber < installedDate.DayNumber - 1;
+        return offeredDate.DayNumber - installedDate.DayNumber;
     }
+
+    /// <summary>
+    /// A version on the scale used to compare drivers for <paramref name="device"/>. NVIDIA GPUs have two
+    /// numberings for one driver: Windows shows 32.0.15.8157 where NVIDIA says 581.57, and read as plain
+    /// numbers 581.57 is always "newer". For an NVIDIA display adapter every Windows-style version is
+    /// converted to NVIDIA's, so offers from the NVIDIA site, an OEM catalog and the Microsoft Update
+    /// Catalog rank against each other and the installed driver correctly.
+    /// </summary>
+    internal static DriverVersion? VersionFor(DeviceInfo device, string? version)
+    {
+        if (IsNvidiaDisplay(device) && NvidiaVersion.FromWindowsVersion(version) is { } nvidia)
+        {
+            return DriverVersion.ParseOrNull(nvidia);
+        }
+
+        return DriverVersion.ParseOrNull(version);
+    }
+
+    private static bool IsNvidiaDisplay(DeviceInfo device) =>
+        string.Equals(device.VendorId, NvidiaVendorId, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(device.DeviceClass, "Display", StringComparison.OrdinalIgnoreCase);
 
     private static int CompareNullable(DriverVersion? a, DriverVersion? b) => (a, b) switch
     {
