@@ -1,0 +1,279 @@
+using System.Net;
+using System.Security.Cryptography;
+using DriverUltimator.Core.Infrastructure;
+using DriverUltimator.Core.Models;
+
+namespace DriverUltimator.Tests.Infrastructure;
+
+public sealed class HttpDownloaderTests : IDisposable
+{
+    private static readonly byte[] Payload = [.. Enumerable.Range(0, 200_000).Select(i => (byte)(i * 31))];
+    private static readonly Uri Url = new("https://downloads.example.com/sp99999.exe");
+
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "du-dl-tests-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir))
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
+    }
+
+    private static string Sha256(byte[] data) => Convert.ToHexString(SHA256.HashData(data));
+
+    private static DownloadSpec Spec(string? sha256 = null, string? sha1 = null, string? md5 = null, string fileName = "sp99999.exe") =>
+        new() { Url = Url, FileName = fileName, Sha256 = sha256, Sha1 = sha1, Md5 = md5 };
+
+    private static HttpDownloader Downloader(FakeHandler handler, TimeSpan? stall = null) =>
+        new(new HttpClient(handler), NullAppLog.Instance, stall ?? TimeSpan.FromSeconds(30), _ => TimeSpan.Zero);
+
+    [Fact]
+    public async Task Downloads_verifies_sha256_and_reports_progress()
+    {
+        var handler = new FakeHandler(_ => FakeHandler.Ok(Payload));
+        var reports = new List<DownloadProgress>();
+        var progress = new SyncProgress<DownloadProgress>(reports.Add);
+
+        var path = await Downloader(handler).DownloadAsync(Spec(sha256: Sha256(Payload).ToLowerInvariant()), _dir, progress, TestContext.Current.CancellationToken);
+
+        Assert.Equal(Path.Combine(_dir, "sp99999.exe"), path);
+        Assert.Equal(Payload, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
+        Assert.False(File.Exists(path + ".part"));
+        Assert.Equal(new DownloadProgress(Payload.Length, Payload.Length), reports[^1]);
+        Assert.Equal(1.0, reports[^1].Fraction);
+    }
+
+    [Fact]
+    public async Task Hash_mismatch_deletes_the_file_and_throws_InvalidDataException()
+    {
+        var handler = new FakeHandler(_ => FakeHandler.Ok(Payload));
+        var wrong = new string('A', 64);
+
+        var ex = await Assert.ThrowsAsync<InvalidDataException>(() => Downloader(handler).DownloadAsync(Spec(sha256: wrong), _dir, null, TestContext.Current.CancellationToken));
+
+        Assert.Contains("SHA-256", ex.Message, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(_dir));
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [Fact]
+    public async Task Sha256_wins_over_sha1_and_md5()
+    {
+        var handler = new FakeHandler(_ => FakeHandler.Ok(Payload));
+
+        // Correct SHA-256 with deliberately wrong weaker hashes: only SHA-256 must be checked.
+        var path = await Downloader(handler).DownloadAsync(Spec(sha256: Sha256(Payload), sha1: new string('0', 40), md5: new string('0', 32)), _dir, null, TestContext.Current.CancellationToken);
+
+        Assert.True(File.Exists(path));
+    }
+
+    [Fact]
+    public async Task Sha1_is_used_when_no_sha256_and_wins_over_md5()
+    {
+        var handler = new FakeHandler(_ => FakeHandler.Ok(Payload));
+        var sha1 = Convert.ToHexString(SHA1.HashData(Payload));
+
+        var path = await Downloader(handler).DownloadAsync(Spec(sha1: sha1, md5: new string('0', 32)), _dir, null, TestContext.Current.CancellationToken);
+        Assert.True(File.Exists(path));
+
+        var ex = await Assert.ThrowsAsync<InvalidDataException>(() => Downloader(handler).DownloadAsync(Spec(sha1: new string('0', 40), md5: Convert.ToHexString(MD5.HashData(Payload))), _dir, null, TestContext.Current.CancellationToken));
+        Assert.Contains("SHA-1", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Md5_is_checked_when_it_is_the_only_hash()
+    {
+        var handler = new FakeHandler(_ => FakeHandler.Ok(Payload));
+
+        var ex = await Assert.ThrowsAsync<InvalidDataException>(() => Downloader(handler).DownloadAsync(Spec(md5: new string('0', 32)), _dir, null, TestContext.Current.CancellationToken));
+
+        Assert.Contains("MD5", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("..\\evil.exe")]
+    [InlineData("sub/evil.exe")]
+    [InlineData("sub\\evil.exe")]
+    [InlineData("C:evil.exe")]
+    [InlineData("a..b.exe")]
+    [InlineData("..")]
+    [InlineData("")]
+    public async Task File_names_with_separators_or_dot_dot_are_rejected(string fileName)
+    {
+        var handler = new FakeHandler(_ => FakeHandler.Ok(Payload));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => Downloader(handler).DownloadAsync(Spec(fileName: fileName), _dir, null, TestContext.Current.CancellationToken));
+        Assert.Equal(0, handler.Calls);
+    }
+
+    [Fact]
+    public async Task Existing_file_with_matching_hash_is_not_downloaded_again()
+    {
+        Directory.CreateDirectory(_dir);
+        await File.WriteAllBytesAsync(Path.Combine(_dir, "sp99999.exe"), Payload, TestContext.Current.CancellationToken);
+        var handler = new FakeHandler(_ => FakeHandler.Ok(Payload));
+
+        var path = await Downloader(handler).DownloadAsync(Spec(sha256: Sha256(Payload)), _dir, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, handler.Calls);
+        Assert.Equal(Payload, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Existing_file_with_wrong_hash_is_replaced()
+    {
+        Directory.CreateDirectory(_dir);
+        await File.WriteAllBytesAsync(Path.Combine(_dir, "sp99999.exe"), [1, 2, 3], TestContext.Current.CancellationToken);
+        var handler = new FakeHandler(_ => FakeHandler.Ok(Payload));
+
+        var path = await Downloader(handler).DownloadAsync(Spec(sha256: Sha256(Payload)), _dir, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, handler.Calls);
+        Assert.Equal(Payload, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Server_errors_are_retried_then_succeed()
+    {
+        var handler = new FakeHandler(call => call < 3
+            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            : FakeHandler.Ok(Payload));
+
+        var path = await Downloader(handler).DownloadAsync(Spec(sha256: Sha256(Payload)), _dir, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, handler.Calls);
+        Assert.True(File.Exists(path));
+    }
+
+    [Fact]
+    public async Task Gives_up_after_three_retries_with_a_clear_message()
+    {
+        var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.BadGateway));
+
+        var ex = await Assert.ThrowsAsync<IOException>(() => Downloader(handler).DownloadAsync(Spec(), _dir, null, TestContext.Current.CancellationToken));
+
+        Assert.Equal(4, handler.Calls);
+        Assert.Contains("after 4 attempts", ex.Message, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public async Task Not_found_is_not_retried()
+    {
+        var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => Downloader(handler).DownloadAsync(Spec(), _dir, null, TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, handler.Calls);
+        Assert.Contains("no longer works", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Connection_dropped_mid_stream_is_retried()
+    {
+        var handler = new FakeHandler(call => call == 1
+            ? FakeHandler.WithStream(new FailingStream(Payload, failAfter: 50_000), Payload.Length)
+            : FakeHandler.Ok(Payload));
+
+        var path = await Downloader(handler).DownloadAsync(Spec(sha256: Sha256(Payload)), _dir, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, handler.Calls);
+        Assert.Equal(Payload, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Stalled_download_is_detected_and_retried()
+    {
+        var handler = new FakeHandler(call => call == 1
+            ? FakeHandler.WithStream(new StallingStream(), null)
+            : FakeHandler.Ok(Payload));
+
+        var path = await Downloader(handler, stall: TimeSpan.FromMilliseconds(200)).DownloadAsync(Spec(sha256: Sha256(Payload)), _dir, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, handler.Calls);
+        Assert.True(File.Exists(path));
+    }
+
+    [Fact]
+    public async Task Short_body_is_treated_as_a_dropped_connection()
+    {
+        var handler = new FakeHandler(call => call == 1
+            ? FakeHandler.WithStream(new MemoryStream(Payload[..1000]), Payload.Length)
+            : FakeHandler.Ok(Payload));
+
+        await Downloader(handler).DownloadAsync(Spec(), _dir, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, handler.Calls);
+    }
+
+    [Fact]
+    public async Task Cancellation_is_not_retried()
+    {
+        using var cts = new CancellationTokenSource();
+        var handler = new FakeHandler(_ =>
+        {
+            cts.Cancel();
+            return FakeHandler.WithStream(new StallingStream(), null);
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Downloader(handler).DownloadAsync(Spec(), _dir, null, cts.Token));
+        Assert.Equal(1, handler.Calls);
+    }
+
+    /// <summary>Reports synchronously, unlike <see cref="Progress{T}"/>, so tests can assert on the last value.</summary>
+    private sealed class SyncProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
+    }
+
+    private sealed class FakeHandler(Func<int, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        private int _calls;
+
+        public int Calls => _calls;
+
+        public static HttpResponseMessage Ok(byte[] body) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(body) };
+
+        public static HttpResponseMessage WithStream(Stream body, long? length)
+        {
+            var content = new StreamContent(body);
+            content.Headers.ContentLength = length;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var call = Interlocked.Increment(ref _calls);
+            return Task.FromResult(respond(call));
+        }
+    }
+
+    private sealed class FailingStream(byte[] data, int failAfter) : MemoryStream(data)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Position >= failAfter)
+            {
+                throw new IOException("The connection was reset.");
+            }
+
+            return await base.ReadAsync(buffer[..Math.Min(buffer.Length, failAfter - (int)Position)], cancellationToken);
+        }
+    }
+
+    private sealed class StallingStream : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+    }
+}
