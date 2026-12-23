@@ -1,0 +1,2 @@
+# Dell catalogs are UTF-16; never convert their line endings.
+*.utf16.xml binary

@@ -1,0 +1,122 @@
+using System.Collections.Concurrent;
+using System.Xml.Linq;
+using DriverUltimator.Core.Abstractions;
+using DriverUltimator.Core.Models;
+
+namespace DriverUltimator.Core.Sources.Windows;
+
+/// <summary>
+/// Lenovo's official per-model catalog (the one Lenovo System Update and Update Retriever use),
+/// keyed by the four-character machine type.
+/// </summary>
+public sealed class LenovoCatalogSource : IDriverSource
+{
+    /// <summary>Authenticode subject of Lenovo packages ("CN=Lenovo, O=Lenovo, ...").</summary>
+    public const string Signer = "Lenovo";
+
+    internal const int Concurrency = 6;
+
+    private readonly IAppLog _log;
+    private readonly CatalogCache _cache;
+
+    public LenovoCatalogSource(HttpClient http, IProcessRunner runner, IAppLog log, string cacheDirectory)
+    {
+        ArgumentNullException.ThrowIfNull(log);
+        _ = runner;
+        _log = log;
+        _cache = new CatalogCache(http, cacheDirectory);
+    }
+
+    public string Id => "lenovo";
+
+    public string DisplayName => "Lenovo official catalog";
+
+    public bool IsSupported(SystemInfo system) =>
+        system.Os == OsFamily.Windows &&
+        system.Manufacturer?.Trim().StartsWith("LENOVO", StringComparison.OrdinalIgnoreCase) == true;
+
+    public async Task<IReadOnlyList<DriverOffer>> FindOffersAsync(
+        SystemInfo system, IReadOnlyList<DeviceInfo> devices, IProgress<string>? status, CancellationToken ct)
+    {
+        var machineType = system.LenovoMachineType?.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(machineType) || machineType.Length != 4 || !machineType.All(char.IsAsciiLetterOrDigit))
+        {
+            _log.Warn("lenovo: the machine type is unknown, so the Lenovo catalog cannot be used.");
+            return [];
+        }
+
+        var catalogUrl = CatalogUrl(machineType, system);
+        status?.Report("Downloading the Lenovo catalog");
+        XDocument catalog;
+        try
+        {
+            catalog = await LoadAsync(catalogUrl, $"lenovo/{WindowsHttp.FileNameOf(catalogUrl)}", null, ct).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            _log.Info($"lenovo: Lenovo has no catalog for machine type {machineType} ({catalogUrl}).");
+            return [];
+        }
+
+        var refs = LenovoCatalog.ParseCatalog(catalog);
+        var parsedDevices = ParsedDevice.From(devices);
+        status?.Report($"Reading {refs.Count} Lenovo package descriptions");
+
+        var offers = new ConcurrentBag<DriverOffer>();
+        await Parallel.ForEachAsync(
+            refs,
+            new ParallelOptions { MaxDegreeOfParallelism = Concurrency, CancellationToken = ct },
+            async (packageRef, token) =>
+            {
+                var package = await LoadPackageAsync(packageRef, token).ConfigureAwait(false);
+                if (package is null)
+                {
+                    return;
+                }
+
+                foreach (var device in LenovoCatalog.MatchingDevices(package, parsedDevices))
+                {
+                    if (LenovoCatalog.ToOffer(package, packageRef.Category, device, Id, DisplayName) is { } offer)
+                    {
+                        offers.Add(offer);
+                    }
+                }
+            }).ConfigureAwait(false);
+
+        var result = WindowsCatalogHelpers.NewestPerDevice(offers);
+        _log.Info($"lenovo: {refs.Count} packages read, {result.Count} offers.");
+        return result;
+    }
+
+    /// <summary>{MT}_Win10.xml, or {MT}_Win11.xml from build 22000 on.</summary>
+    internal static Uri CatalogUrl(string machineType, SystemInfo system) =>
+        new($"https://download.lenovo.com/catalog/{machineType}_{(WindowsCatalogHelpers.IsWindows11(system) ? "Win11" : "Win10")}.xml");
+
+    private async Task<LenovoPackage?> LoadPackageAsync(LenovoPackageRef packageRef, CancellationToken ct)
+    {
+        try
+        {
+            // Cached by checksum: a changed descriptor gets a new checksum in the catalog and so a new file.
+            var key = packageRef.Sha256 is null
+                ? $"lenovo/packages/{WindowsHttp.FileNameOf(packageRef.Location)}"
+                : $"lenovo/packages/{packageRef.Sha256.ToLowerInvariant()}.xml";
+            var doc = await LoadAsync(packageRef.Location, key, packageRef.Sha256, ct).ConfigureAwait(false);
+            return LenovoCatalog.ParsePackage(doc, packageRef.Location);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or System.Xml.XmlException)
+        {
+            _log.Warn($"lenovo: skipped {packageRef.Location}: {ex.Message}");
+            return null;
+        }
+    }
+
+    private async Task<XDocument> LoadAsync(Uri url, string cacheKey, string? sha256, CancellationToken ct)
+    {
+        var path = await _cache.GetFileAsync(url, cacheKey, ct, sha256).ConfigureAwait(false);
+        var stream = File.OpenRead(path);
+        await using (stream.ConfigureAwait(false))
+        {
+            return await XDocument.LoadAsync(stream, LoadOptions.None, ct).ConfigureAwait(false);
+        }
+    }
+}
