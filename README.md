@@ -80,9 +80,9 @@ chmod +x DriverUltimator-<version>-x86_64.AppImage
 
 ## How to use
 
-1. **Scan:** open Driver Ultimator and start a scan. It reads your hardware and asks every official source that applies to your PC.
-2. **Review:** go through the missing and outdated drivers it found, with the installed version, the newest version and the source of each.
-3. **Install:** select the updates you want and install them. Restart if it asks you to.
+1. **Scan:** open Driver Ultimator and choose **Scan now** (or press <kbd>F5</kbd>). It reads your hardware and asks every official source that applies to your PC. A scan usually takes under a minute.
+2. **Review:** missing drivers are listed first, then updates. Each row shows the installed version, the newest version, where it comes from and when it was released. Expand a row to see what other sources offered.
+3. **Install:** keep the drivers you want ticked and choose **Install N updates** (or press <kbd>Ctrl</kbd>+<kbd>I</kbd>). On Windows, choose **Restart as administrator** first if the app asks. When it's done, choose **Restart now** if any driver needs a restart.
 
 ## Command-line options
 
@@ -91,14 +91,14 @@ chmod +x DriverUltimator-<version>-x86_64.AppImage
 | `--demo` | Shows sample devices and drivers. Never scans or changes your system. |
 | `--theme light` / `--theme dark` | Starts in the light or dark theme. |
 | `--autoscan` | Starts a scan as soon as the window opens. |
-| `--screenshot` | Saves a screenshot of the window. Used to make the images in this README. |
+| `--screenshot <file.png>` | Scans, saves a screenshot of the window to the file and exits. Used with `--demo` to make the images in this README. |
 
 ## FAQ
 
 <details>
 <summary><b>Why does it need administrator rights?</b></summary>
 
-Windows only lets administrators install drivers and create restore points. Scanning doesn't change anything, but installing does, so on Windows the app runs elevated when it installs drivers. Setup installs for all users by default and also offers an install for just your account.
+Windows only lets administrators install drivers and create restore points. Scanning doesn't change anything, so Driver Ultimator opens as your normal user and scans without asking. When you want to install, it shows **Restart as administrator**; Windows asks you to confirm, and the app reopens and scans again with the rights it needs. Setup installs for all users by default and also offers an install for just your account.
 </details>
 
 <details>
@@ -169,7 +169,12 @@ The version comes from `<Version>` in `Directory.Build.props`. Both scripts also
 ```text
 driver-ultimator/
 ├── src/
-│   ├── DriverUltimator.Core/    Scan engine, driver sources, install pipeline, models
+│   ├── DriverUltimator.Core/
+│   │   ├── Engine/              Scan engine (newest offer wins) and install pipeline
+│   │   ├── Sources/Windows/     HP, Dell, Lenovo, NVIDIA, Microsoft Update Catalog
+│   │   ├── Sources/Linux/       fwupd, ubuntu-drivers, package managers
+│   │   ├── Platform/Windows/    WMI device scan, downloads, signatures, installers, restore points
+│   │   └── Platform/Linux/      lspci/lsusb/sysfs device scan, pkexec installs
 │   └── DriverUltimator.App/     Avalonia desktop app
 ├── tests/
 │   └── DriverUltimator.Tests/   xUnit tests and real catalog fixtures
