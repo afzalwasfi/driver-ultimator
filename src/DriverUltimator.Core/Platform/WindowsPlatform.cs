@@ -39,6 +39,7 @@ internal static class WindowsPlatform
             Elevation: new WindowsElevation(log),
             Log: log)
         {
+            BitLocker = new WindowsBitLockerService(runner, log),
             // Find drivers: model catalogs for HP, Dell and Lenovo, and the Microsoft Update Catalog for devices.
             Finder = new DriverFinder(
                 [

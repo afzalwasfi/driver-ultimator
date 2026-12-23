@@ -11,14 +11,19 @@ namespace DriverUltimator.Core.Engine;
 /// has started always runs to the end, because killing one halfway can leave a device without a
 /// working driver (or a half-flashed firmware). Offers that were not reached come back as
 /// <see cref="InstallStage.Skipped"/>, so the result always has one entry per offer.
+/// Before the first firmware update, BitLocker on the Windows drive is paused for one restart, because a
+/// BIOS or firmware update can otherwise make the next start ask for the recovery key.
 /// </summary>
 public sealed class InstallCoordinator(
     IDownloader downloader,
     ISignatureVerifier signatures,
     IDriverInstaller installer,
     IRestorePointService restorePoints,
-    IAppLog log)
+    IAppLog log,
+    IBitLockerService? bitLocker = null)
 {
+    private readonly IBitLockerService bitLocker = bitLocker ?? NoBitLockerService.Instance;
+
     public async Task<IReadOnlyList<InstallResult>> InstallAsync(
         IReadOnlyList<DriverOffer> offers,
         bool createRestorePoint,
@@ -62,6 +67,9 @@ public sealed class InstallCoordinator(
         // Install each package once and report the same result for every device it covers.
         var done = new Dictionary<string, InstallResult>(StringComparer.OrdinalIgnoreCase);
         var stopped = false;
+
+        // Null until the first firmware update is reached; then whether firmware must be skipped.
+        bool? firmwareBlocked = null;
         foreach (var offer in InstallOrder.Sort(offers))
         {
             var key = PackageKey(offer);
@@ -84,6 +92,12 @@ public sealed class InstallCoordinator(
             {
                 result = new InstallResult(offer, InstallStage.Skipped, null, StoppedMessage);
             }
+            else if (IsFirmwareInstall(offer)
+                && (firmwareBlocked ??= !await PrepareBitLockerAsync(status, ct).ConfigureAwait(false)))
+            {
+                result = new InstallResult(offer, InstallStage.Skipped, null, BitLockerSkippedMessage);
+                log.Warn($"{offer.SourceId} '{offer.Title}' {offer.Version}: skipped because BitLocker could not be paused");
+            }
             else
             {
                 status?.Report($"Installing {offer.Title}");
@@ -101,6 +115,86 @@ public sealed class InstallCoordinator(
 
     /// <summary>Shown for drivers that were not started because the user stopped installing.</summary>
     public const string StoppedMessage = "Installing stopped before this driver.";
+
+    /// <summary>Shown before firmware when BitLocker is on, or when its status could not be read.</summary>
+    public const string RecoveryKeyMessage = "BitLocker is on. Have your recovery key ready before firmware updates: aka.ms/myrecoverykey";
+
+    /// <summary>Shown once BitLocker is paused for the firmware.</summary>
+    public const string BitLockerPausedMessage = "BitLocker is paused until the next restart, so the firmware update can finish";
+
+    /// <summary>Shown for firmware that was not started because BitLocker could not be paused.</summary>
+    public const string BitLockerSkippedMessage = "Skipped: BitLocker could not be paused, so this firmware update might lock the PC at the recovery screen. Pause BitLocker in Control Panel, then try again.";
+
+    /// <summary>Firmware that this batch really flashes; a firmware offer that only opens a web page changes nothing.</summary>
+    private static bool IsFirmwareInstall(DriverOffer offer) =>
+        offer.Install.Method != InstallMethod.OpenUrl && InstallOrder.LooksLikeFirmware(offer);
+
+    /// <summary>
+    /// Runs once, just before the first firmware update. Returns false only when BitLocker is on and could not be
+    /// paused, so the firmware must be skipped. An unreadable status warns and lets the firmware go ahead, as before
+    /// this check existed. Never throws: every failure here is logged and reported instead.
+    /// </summary>
+    private async Task<bool> PrepareBitLockerAsync(IProgress<string>? status, CancellationToken ct)
+    {
+        if (!bitLocker.IsSupported)
+        {
+            return true;
+        }
+
+        BitLockerProtection protection;
+        try
+        {
+            protection = await bitLocker.GetProtectionAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The firmware install sees the same token and stops before changing anything.
+            return true;
+        }
+        catch (Exception ex)
+        {
+            log.Error("Reading the BitLocker status failed", ex);
+            protection = BitLockerProtection.Unknown;
+        }
+
+        switch (protection)
+        {
+            case BitLockerProtection.Off:
+                log.Info("BitLocker is not protecting the Windows drive; nothing to pause before firmware");
+                return true;
+            case BitLockerProtection.Unknown:
+                log.Warn("BitLocker status could not be read (administrator rights or WMI); firmware goes ahead without pausing it");
+                status?.Report(RecoveryKeyMessage);
+                return true;
+        }
+
+        log.Info("BitLocker is on; pausing it until the next restart before firmware");
+        status?.Report(RecoveryKeyMessage);
+        bool suspended;
+        try
+        {
+            suspended = await bitLocker.SuspendForOneRestartAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return true;
+        }
+        catch (Exception ex)
+        {
+            log.Error("Pausing BitLocker failed", ex);
+            suspended = false;
+        }
+
+        if (!suspended)
+        {
+            log.Warn("BitLocker could not be paused; firmware updates in this batch are skipped");
+            return false;
+        }
+
+        log.Info("BitLocker is paused until the next restart");
+        status?.Report(BitLockerPausedMessage);
+        return true;
+    }
 
     private async Task<InstallResult> InstallOneAsync(DriverOffer offer, string batchDir, IProgress<InstallProgress>? progress, CancellationToken ct)
     {
