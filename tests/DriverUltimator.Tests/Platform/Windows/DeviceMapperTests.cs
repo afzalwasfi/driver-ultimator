@@ -169,15 +169,32 @@ public class DeviceMapperTests
         Assert.Empty(DeviceMapper.Map([entity], []));
     }
 
-    [Theory]
-    [InlineData(45)] // CM_PROB_PHANTOM: remembered, not connected
-    [InlineData(24)] // CM_PROB_DEVICE_NOT_THERE
-    public void Phantom_devices_are_dropped_even_without_a_present_flag(int code)
+    [Fact]
+    public void Phantom_devices_are_dropped_even_without_a_present_flag()
     {
-        // Win32_PnPEntity.Present can be missing (null); the problem code alone says the device is not there.
-        var entity = new PnpEntityRow(@"USB\VID_0781&PID_5581\1234", "SanDisk", "DiskDrive", null, [@"USB\VID_0781&PID_5581"], [], code, null);
+        // Win32_PnPEntity.Present can be missing (null); code 45 (CM_PROB_PHANTOM) alone says the device is not connected.
+        var entity = new PnpEntityRow(@"USB\VID_0781&PID_5581\1234", "SanDisk", "DiskDrive", null, [@"USB\VID_0781&PID_5581"], [], 45, null);
 
         Assert.Empty(DeviceMapper.Map([entity], []));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(null)]
+    public void Code_24_devices_are_kept(bool? present)
+    {
+        // Code 24 also means "not working properly, or does not have all its drivers installed" on present hardware.
+        var entity = new PnpEntityRow(@"PCI\VEN_8086&DEV_9D31\1", null, null, null, [@"PCI\VEN_8086&DEV_9D31"], [], 24, present);
+
+        Assert.Single(DeviceMapper.Map([entity], []));
+    }
+
+    [Fact]
+    public void Present_device_with_code_45_is_kept()
+    {
+        var entity = new PnpEntityRow(@"USB\VID_0781&PID_5581\1234", "SanDisk", "DiskDrive", null, [@"USB\VID_0781&PID_5581"], [], 45, true);
+
+        Assert.Single(DeviceMapper.Map([entity], []));
     }
 
     [Fact]

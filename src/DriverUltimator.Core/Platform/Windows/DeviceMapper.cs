@@ -43,10 +43,10 @@ internal static class DeviceMapper
     private static readonly HashSet<int> NotDriverProblems = [14, 21, 22, 29, 47];
 
     /// <summary>
-    /// Problem codes of devices that are not there: not present (24, CM_PROB_DEVICE_NOT_THERE) and
-    /// remembered but not connected (45, CM_PROB_PHANTOM).
+    /// Problem code 45 (CM_PROB_PHANTOM): Windows remembers the device but it is not connected. Code 24 is
+    /// not used for this, because Windows also reports it for present hardware that lacks drivers.
     /// </summary>
-    private static readonly HashSet<int> AbsentProblems = [24, 45];
+    public const int ProblemPhantom = 45;
 
     /// <summary>
     /// Enumerators that only ever create software or virtual devices: software-device and root-enumerated
@@ -91,9 +91,9 @@ internal static class DeviceMapper
                 continue;
             }
 
-            // Present is missing on some systems; the problem code alone then says the device is gone.
+            // Present is missing on some systems; the phantom problem code then says the device is gone.
             // One instance ID is one device: a repeated row would give the device two reports.
-            if ((entity.ConfigManagerErrorCode is { } code && AbsentProblems.Contains(code)) || !seen.Add(entity.DeviceId.Trim()))
+            if ((entity.Present is null && entity.ConfigManagerErrorCode == ProblemPhantom) || !seen.Add(entity.DeviceId.Trim()))
             {
                 continue;
             }
