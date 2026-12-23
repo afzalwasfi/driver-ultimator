@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-23
+
+### Fixed
+
+- Drivers that are already newer than the vendor's package are no longer offered again after every install. HP numbers some drivers inconsistently (its 2022 Wireless Button driver 2.1.17.45138 looks newer than the 2025 driver 2.1.17.7), and Windows keeps the driver with the newer date, so these packages were installed but never used. The scan now compares driver dates the way Windows does before it compares versions.
+
 ## [1.0.1] - 2026-12-23
 
 ### Fixed
@@ -30,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows installer, Windows portable zip, Linux `.deb` package and AppImage, with SHA-256 checksums.
 - CI on Windows and Linux, and an automated release workflow.
 
-[Unreleased]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/afzalwasfi/driver-ultimator/releases/tag/v1.0.0
