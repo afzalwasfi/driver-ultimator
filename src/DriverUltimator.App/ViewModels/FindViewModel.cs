@@ -27,7 +27,7 @@ public sealed partial class FindViewModel : ObservableObject
 {
     private const string SearchHeadline = "Find drivers for any PC or device";
     private const string SearchSupport =
-        "Search a PC model or model number, or a device name or hardware ID. Packages come from the maker's catalog or the Microsoft Update Catalog, are checked like an install, and are saved to a folder for you to run.";
+        "Search by PC model, model number, device name or hardware ID. Drivers come from the maker's catalog or the Microsoft Update Catalog, pass the same checks as an install, and are saved to a folder for you to run.";
 
     private static readonly CultureInfo Culture = CultureInfo.CurrentCulture;
 
@@ -421,8 +421,8 @@ public sealed partial class FindViewModel : ObservableObject
         Stage = FindStage.Model;
         Headline = model.Name;
         Support = model.IsThisPc
-            ? $"This PC. From the {catalog.DisplayName}, {ModelResultViewModel.KeyLabel(model.Match.CatalogId)} {model.Match.Key}. Packages are saved, not installed."
-            : $"From the {catalog.DisplayName}, {ModelResultViewModel.KeyLabel(model.Match.CatalogId)} {model.Match.Key}. Packages are saved, not installed: run them on a PC of this model.";
+            ? $"This PC. From the {catalog.DisplayName}, {ModelResultViewModel.KeyLabel(model.Match.CatalogId)} {model.Match.Key}. Drivers are saved, not installed."
+            : $"From the {catalog.DisplayName}, {ModelResultViewModel.KeyLabel(model.Match.CatalogId)} {model.Match.Key}. Drivers are saved, not installed: run them on a PC of this model.";
         _context = model.Name;
         UpdateFolder();
         SaveSummary = null;
@@ -442,7 +442,7 @@ public sealed partial class FindViewModel : ObservableObject
 
             if (options.Count == 0)
             {
-                ShowItems([new FindNote($"{model.Match.Vendor} has no Windows driver list for this model.")]);
+                ShowItems([new FindNote($"{model.Match.Vendor} has no Windows driver list for this model. Search for its devices by name or hardware ID instead.")]);
                 return;
             }
 
@@ -536,7 +536,7 @@ public sealed partial class FindViewModel : ObservableObject
             {
                 items.Add(new GroupHeaderViewModel("Firmware and BIOS", firmware.Count, collapsible: false, expanded: true));
                 items.AddRange(firmware);
-                items.Add(new FindNote("Firmware and BIOS updates are never selected for you. Install them only on this exact model, plugged in."));
+                items.Add(new FindNote("Firmware and BIOS updates are never selected for you. Install them only on this exact model, with the PC plugged in."));
             }
 
             if (items.Count == 0)

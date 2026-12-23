@@ -553,7 +553,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var result = await Task.Run(() => engine.ScanAsync(progress, cts.Token), cts.Token);
             _lastScan = result;
-            MachineText = _isDemo ? $"{DescribeMachine(result.System)} (demo)" : DescribeMachine(result.System);
+            MachineText = _isDemo ? $"{DescribeMachine(result.System)} (demo mode)" : DescribeMachine(result.System);
             BuildRows(result);
             ShowResults();
         }
@@ -794,7 +794,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         if (Find?.IsSaving == true)
         {
-            ShowError("Drivers are still downloading in Find drivers", "Install when they have finished, or stop them there.");
+            ShowError("Drivers are still downloading in Find drivers", "Install when they finish, or stop them in Find drivers.");
             return;
         }
 
