@@ -213,4 +213,20 @@ public class LenovoModelCatalogTests
             }
         }
     }
+
+    [Fact]
+    public void A_number_on_its_own_matches_the_name_not_a_machine_type()
+    {
+        ModelMatch[] models =
+        [
+            new("lenovo", "Lenovo", "ThinkPad X1 Carbon 7th Gen", "20QD") { Aliases = ["20QE"] },
+            new("lenovo", "Lenovo", "ThinkPad X1 Carbon Gen 14", "21V7") { Aliases = ["21V8"] },
+        ];
+
+        var found = LenovoModelCatalog.Find(models, "x1 carbon gen 7", 10);
+
+        Assert.Equal("20QD", Assert.Single(found).Key);
+        Assert.Equal("21V7", Assert.Single(LenovoModelCatalog.Find(models, "21V7", 10)).Key);
+        Assert.Equal(2, LenovoModelCatalog.Find(models, "x1 carbon", 10).Count);
+    }
 }

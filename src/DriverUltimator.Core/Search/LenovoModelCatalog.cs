@@ -167,9 +167,16 @@ public sealed partial class LenovoModelCatalog : IModelCatalog
         foreach (var model in models)
         {
             var types = MachineTypes(model);
-            var words = Words(model.Name).Concat(types.Select(t => t.ToLowerInvariant())).ToArray();
+            var nameWords = Words(model.Name);
+            var words = nameWords.Concat(types.Select(t => t.ToLowerInvariant())).ToArray();
+            var nameText = string.Join(' ', nameWords);
             var text = string.Join(' ', words);
-            var everyWord = queryWords.All(w => text.Contains(w, StringComparison.Ordinal));
+
+            // A number on its own ("gen 7") means the name's number: inside a machine type ("21V7") it
+            // would list unrelated models.
+            var everyWord = queryWords.All(w => w.All(char.IsAsciiDigit)
+                ? nameText.Contains(w, StringComparison.Ordinal)
+                : text.Contains(w, StringComparison.Ordinal));
             if (!everyWord && !string.Concat(words).Contains(compactQuery, StringComparison.Ordinal))
             {
                 continue;
