@@ -1,3 +1,6 @@
 # Lenovo package descriptors are checked byte for byte against the SHA-256 in the catalog excerpt,
 # so their CRLF line endings must stay as Lenovo serves them.
 lenovo-n*_2_.xml -text
+
+# Dell catalogs are UTF-16; never convert their line endings.
+*.utf16.xml binary

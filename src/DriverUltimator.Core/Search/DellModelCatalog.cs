@@ -72,6 +72,7 @@ public sealed class DellModelCatalog : IModelCatalog
     /// The newest version of every driver, BIOS and firmware package for the chosen Windows. A package is
     /// identified by its type and name (each version has its own release ID). As on a scanned PC, Windows
     /// 10 packages count on Windows 11, but within a package a version listed for Windows 11 is preferred.
+    /// Packages that a newer package replaces under another name are left out.
     /// </summary>
     public async Task<IReadOnlyList<DriverOffer>> GetDriversAsync(ModelMatch model, CatalogOs os, IProgress<string>? status, CancellationToken ct)
     {
@@ -84,10 +85,11 @@ public sealed class DellModelCatalog : IModelCatalog
         };
 
         var components = await ComponentsAsync(model, status, ct).ConfigureAwait(false);
-        var offers = components
+        var newestPerName = components
             .Where(c => DellCatalog.AppliesTo(c, windows11, Architecture))
             .GroupBy(c => c.ComponentType + "\n" + c.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(g => Newest(windows11 ? PreferWindows11(g) : g))
+            .Select(g => Newest(windows11 ? PreferWindows11(g) : g));
+        var offers = WithoutReplaced(newestPerName, windows11)
             .Select(c => DellCatalog.ToOffer(c, null, Id, DisplayName))
             .OrderBy(o => o.Category, StringComparer.OrdinalIgnoreCase)
             .ThenBy(o => o.Title, StringComparer.OrdinalIgnoreCase)
@@ -104,11 +106,102 @@ public sealed class DellModelCatalog : IModelCatalog
         return forWindows11.Count > 0 ? forWindows11 : list;
     }
 
-    private static DellComponent Newest(IEnumerable<DellComponent> versions) =>
-        versions
+    private static DellComponent Newest(IEnumerable<DellComponent> versions) => NewestFirst(versions).First();
+
+    private static IOrderedEnumerable<DellComponent> NewestFirst(IEnumerable<DellComponent> packages) =>
+        packages
             .OrderByDescending(c => DriverVersion.ParseOrNull(c.VendorVersion), Comparer<DriverVersion?>.Create(WindowsCatalogHelpers.CompareVersions))
-            .ThenByDescending(c => c.ReleaseDate)
-            .First();
+            .ThenByDescending(c => c.ReleaseDate);
+
+    /// <summary>
+    /// Leaves out packages that a newer package replaces under another name. Dell renames packages between
+    /// releases (the 2020 "Killer AX1675/1650 and Intel AX210/.../3165 Bluetooth UWD Driver" 22.0.0.2 lives on
+    /// as "Intel BE2xx/AX4xx/AX2xx/9xxx and Killer BE17xx/AX16xx Bluetooth Driver"), so the old name survives
+    /// the grouping by name. A renamed package keeps Dell's component ID, but one component ID can also cover
+    /// different products, so a package is left out only when newer packages of the same type, which between
+    /// them carry all of its component IDs, also list every hardware ID it lists for the same kind of INF.
+    /// That way no device loses the newest package that names it. A package with a device that has no hardware
+    /// ID is always kept, and on Windows 11 a package listed for Windows 11 is only replaced by packages that
+    /// are listed for Windows 11 too.
+    /// </summary>
+    private static List<DellComponent> WithoutReplaced(IEnumerable<DellComponent> packages, bool windows11)
+    {
+        var kept = new List<DellComponent>();
+        foreach (var package in NewestFirst(packages))
+        {
+            if (!IsReplaced(package, kept, windows11))
+            {
+                kept.Add(package);
+            }
+        }
+
+        return kept;
+    }
+
+    private static bool IsReplaced(DellComponent package, IReadOnlyList<DellComponent> newer, bool windows11)
+    {
+        if (package.Devices.Count == 0 || package.Devices.Any(d => d.ComponentId is null || d.HardwareIds.Count == 0))
+        {
+            return false;
+        }
+
+        var componentIds = package.Devices.Select(d => d.ComponentId!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var forWindows11 = windows11 && DellCatalog.Lists(package, true, Architecture);
+        var shared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var other in newer)
+        {
+            if (!string.Equals(other.ComponentType, package.ComponentType, StringComparison.OrdinalIgnoreCase) ||
+                !other.Devices.Any(d => d.ComponentId is not null && componentIds.Contains(d.ComponentId)) ||
+                (forWindows11 && other.OperatingSystems.Count > 0 && !DellCatalog.Lists(other, true, Architecture)))
+            {
+                continue;
+            }
+
+            foreach (var device in other.Devices)
+            {
+                if (device.ComponentId is not null && componentIds.Contains(device.ComponentId))
+                {
+                    shared.Add(device.ComponentId);
+                }
+
+                foreach (var id in device.HardwareIds)
+                {
+                    listed.Add(device.InfType + " " + id);
+                }
+            }
+        }
+
+        return shared.Count == componentIds.Count &&
+               package.Devices.All(d => d.HardwareIds.All(id => MatchedAs(id).Any(form => listed.Contains(d.InfType + " " + form))));
+    }
+
+    /// <summary>
+    /// The hardware ID and the more general IDs Windows also matches the same device with: without a final
+    /// "&amp;REV_xx", then without a final "&amp;SUBSYS_xxxxxxxx". USB\VID_8087&amp;PID_0026&amp;REV_0001 is served by
+    /// a package that lists USB\VID_8087&amp;PID_0026, but not the other way round.
+    /// </summary>
+    private static IEnumerable<string> MatchedAs(string id)
+    {
+        yield return id;
+        if (WithoutLast(id, "&REV_") is { } withoutRevision)
+        {
+            yield return withoutRevision;
+            id = withoutRevision;
+        }
+
+        if (WithoutLast(id, "&SUBSYS_") is { } withoutSubsystem)
+        {
+            yield return withoutSubsystem;
+        }
+    }
+
+    /// <summary><paramref name="id"/> without <paramref name="part"/> and what follows, when that is its last part.</summary>
+    private static string? WithoutLast(string id, string part)
+    {
+        var at = id.LastIndexOf(part, StringComparison.OrdinalIgnoreCase);
+        return at > 0 && id.IndexOf('&', at + 1) < 0 ? id[..at] : null;
+    }
 
     /// <summary>
     /// The parsed catalog of <paramref name="model"/>, kept in memory so listing OS options and then drivers

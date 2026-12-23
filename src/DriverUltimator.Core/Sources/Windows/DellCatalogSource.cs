@@ -88,7 +88,7 @@ public sealed class DellCatalogSource : IDriverSource
 
                 offers.AddRange(parsedDevices
                     .Where(d => DellCatalog.Matches(component, d))
-                    .Select(d => DellCatalog.ToOffer(component, d.Device.InstanceId, Id, DisplayName)));
+                    .Select(d => DellCatalog.ToOffer(component, d.Device.InstanceId, Id, DisplayName, DellCatalog.DriverVersionFor(component, d))));
             }
         }
 
