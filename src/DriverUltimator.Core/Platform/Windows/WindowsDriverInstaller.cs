@@ -229,14 +229,13 @@ public sealed class WindowsDriverInstaller : IDriverInstaller
 
     private static InstallResult Fail(DriverOffer offer, int? exitCode, string message) => new(offer, InstallStage.Failed, exitCode, message);
 
-    /// <summary>The Lenovo extract command names the downloaded exe; it lives beside the downloaded file.</summary>
-    private string ResolveBeside(string program, string downloadedFile)
+    /// <summary>
+    /// The Lenovo extract command names the downloaded exe; it lives beside the downloaded file. Only a file in
+    /// the download folder is ever run: a full path in the command (say, to a program already on the PC) is
+    /// reduced to its file name, so nothing but the verified download can start.
+    /// </summary>
+    internal string ResolveBeside(string program, string downloadedFile)
     {
-        if (Path.IsPathRooted(program) && File.Exists(program))
-        {
-            return program;
-        }
-
         var beside = Path.Combine(Path.GetDirectoryName(downloadedFile)!, Path.GetFileName(program));
         if (File.Exists(beside))
         {

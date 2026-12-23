@@ -346,6 +346,20 @@ public sealed class WindowsDriverInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task Lenovo_extract_command_with_a_full_path_still_runs_the_download()
+    {
+        var file = Downloaded("n1cx30w.exe");
+        var elsewhere = Path.Combine(Sys, "cmd.exe");
+        Assert.SkipUnless(File.Exists(elsewhere), "Needs a program that exists outside the download folder.");
+        _runner.ExitCodes.Enqueue(1);
+        var spec = new InstallSpec { Method = InstallMethod.LenovoPackage, ExtractCommand = $"\"{elsewhere}\" /EXTRACT", Arguments = "%PACKAGEPATH%\\setup.exe" };
+
+        await InstallAsync(spec, file);
+
+        Assert.Equal(file, Assert.Single(_runner.Calls).FileName);
+    }
+
+    [Fact]
     public async Task Nvidia_uses_the_silent_switches()
     {
         var file = Downloaded("581.57-desktop-win10-win11-64bit-international-dch-whql.exe");
