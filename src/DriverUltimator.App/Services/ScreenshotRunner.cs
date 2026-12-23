@@ -24,6 +24,14 @@ internal static class ScreenshotRunner
         try
         {
             await Task.Delay(400);
+            if (options.ScreenshotState == ScreenshotState.Tour)
+            {
+                watchdog.Stop();
+                await RecordTourAsync(window, vm, options.ScreenshotPath!);
+                desktop.Shutdown(0);
+                return;
+            }
+
             if (vm.Phase != AppPhase.Unavailable)
             {
                 await DriveAsync(vm, options.ScreenshotState);
@@ -128,11 +136,69 @@ internal static class ScreenshotRunner
         }
     }
 
-    private static void Capture(Window window, string path)
+    /// <summary>
+    /// Plays the whole flow at real speed and saves a frame every 50 ms, plus frames.txt for
+    /// FFmpeg's concat demuxer with each frame's real duration (rendering can lag the timer).
+    /// Used to make the README animation from the app itself, so it always matches the real UI.
+    /// </summary>
+    private static async Task RecordTourAsync(Window window, MainViewModel vm, string directory)
+    {
+        var dir = Path.GetFullPath(directory);
+        Directory.CreateDirectory(dir);
+        vm.ReduceMotion = false;
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var frames = new List<(string Name, double At)>();
+        var saves = new List<Task>();
+        var recorder = new DispatcherTimer(TimeSpan.FromMilliseconds(40), DispatcherPriority.Background, (_, _) =>
+        {
+            // Render on the UI thread, encode the PNG elsewhere so the animations keep their pace.
+            var name = $"f{frames.Count:D5}.png";
+            frames.Add((name, clock.Elapsed.TotalSeconds));
+            var bitmap = Render(window);
+            var path = Path.Combine(dir, name);
+            saves.Add(Task.Run(() =>
+            {
+                using (bitmap)
+                {
+                    bitmap.Save(path, PngBitmapEncoderOptions.Default);
+                }
+            }));
+        });
+        recorder.Start();
+
+        await Task.Delay(1200);
+        await vm.ScanAsync();
+        await Task.Delay(2400);
+        await vm.InstallAsync();
+        await Task.Delay(3000);
+        recorder.Stop();
+        await Task.WhenAll(saves);
+
+        var lines = new List<string>();
+        for (var i = 0; i < frames.Count; i++)
+        {
+            var duration = i + 1 < frames.Count ? frames[i + 1].At - frames[i].At : 0.05;
+            lines.Add($"file '{frames[i].Name}'");
+            lines.Add(FormattableString.Invariant($"duration {duration:0.000}"));
+        }
+
+        // The concat demuxer ignores the last duration unless the last file is listed again.
+        lines.Add($"file '{frames[^1].Name}'");
+        await File.WriteAllLinesAsync(Path.Combine(dir, "frames.txt"), lines);
+    }
+
+    private static RenderTargetBitmap Render(Window window)
     {
         var size = new PixelSize((int)Math.Round(window.Bounds.Width), (int)Math.Round(window.Bounds.Height));
-        using var bitmap = new RenderTargetBitmap(size, new Vector(96, 96));
+        var bitmap = new RenderTargetBitmap(size, new Vector(96, 96));
         bitmap.Render(window);
+        return bitmap;
+    }
+
+    private static void Capture(Window window, string path)
+    {
+        using var bitmap = Render(window);
         var full = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         bitmap.Save(full, PngBitmapEncoderOptions.Default);

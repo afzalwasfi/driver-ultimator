@@ -15,6 +15,9 @@ public enum ScreenshotState
     Expanded,
     Stopped,
     Full,
+
+    /// <summary>Records the whole flow (scan, results, install, done) as timed frames into the --screenshot folder.</summary>
+    Tour,
 }
 
 /// <summary>Command-line flags. Unknown arguments are ignored so an elevated relaunch can pass its own.</summary>
@@ -82,6 +85,7 @@ public sealed record AppOptions
                             "expanded" => ScreenshotState.Expanded,
                             "stopped" => ScreenshotState.Stopped,
                             "full" => ScreenshotState.Full,
+                            "tour" => ScreenshotState.Tour,
                             _ => ScreenshotState.Results,
                         },
                     };
