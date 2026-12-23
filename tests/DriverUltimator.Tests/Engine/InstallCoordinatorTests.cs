@@ -118,6 +118,38 @@ public class InstallCoordinatorTests
             results.Select(r => r.Stage));
     }
 
+    [Fact]
+    public async Task A_restore_point_that_throws_does_not_stop_the_drivers()
+    {
+        var fake = new Fake();
+        var coordinator = new InstallCoordinator(fake, fake, fake, new ThrowingRestorePoints(), NullAppLog.Instance);
+        var statuses = new List<string>();
+
+        var results = await coordinator.InstallAsync(
+            [Offer("pmc", "https://ftp.hp.com/pub/softpaq/sp148947.exe")],
+            createRestorePoint: true,
+            null,
+            new SyncProgress<string>(statuses.Add),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(InstallStage.Succeeded, Assert.Single(results).Stage);
+        Assert.Contains("Windows did not create a restore point. Continuing.", statuses);
+    }
+
+    private sealed class ThrowingRestorePoints : IRestorePointService
+    {
+        public bool IsSupported => true;
+
+        public Task<bool> CreateAsync(string description, CancellationToken ct) =>
+            throw new InvalidOperationException("WMI is broken on this PC");
+    }
+
+    /// <summary>Records reports on the calling thread (Progress&lt;T&gt; would post them later).</summary>
+    private sealed class SyncProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
+    }
+
     private sealed class Fake : IDownloader, ISignatureVerifier, IDriverInstaller, IRestorePointService
     {
         public int Downloads { get; private set; }

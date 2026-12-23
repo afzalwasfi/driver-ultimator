@@ -96,6 +96,20 @@ public class ElevationAndRestorePointTests
         }
     }
 
+    [Theory]
+    [InlineData("20261223101500.000000+000", true)]
+    [InlineData("garbage", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void A_malformed_restore_point_time_is_ignored_not_thrown(string? cim, bool parsed)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only.");
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal(parsed, RestorePointMessages.ParseCreationTime(cim) is not null);
+        }
+    }
+
     private sealed class ListLog : IAppLog
     {
         public List<string> Warnings { get; } = [];

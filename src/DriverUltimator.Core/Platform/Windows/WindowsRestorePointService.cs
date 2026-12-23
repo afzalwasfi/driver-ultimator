@@ -77,6 +77,13 @@ public sealed class WindowsRestorePointService(IAppLog log) : IRestorePointServi
                 log.Warn(RestorePointMessages.NotElevated);
                 return false;
             }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Anything else (WMI not usable on this PC, unexpected data) still only means "no restore point":
+                // the caller goes on installing, so it must never see an exception from here.
+                log.Error(RestorePointMessages.Unexpected, ex);
+                return false;
+            }
         },
         ct);
 
@@ -93,8 +100,7 @@ public sealed class WindowsRestorePointService(IAppLog log) : IRestorePointServi
                 var sequence = Convert.ToUInt32(item["SequenceNumber"], CultureInfo.InvariantCulture);
                 if (latest is null || sequence > latest.Sequence)
                 {
-                    DateTime? created = item["CreationTime"] is string cim ? ManagementDateTimeConverter.ToDateTime(cim) : null;
-                    latest = new RestorePointEntry(sequence, created);
+                    latest = new RestorePointEntry(sequence, RestorePointMessages.ParseCreationTime(item["CreationTime"] as string));
                 }
             }
         }
@@ -114,6 +120,30 @@ internal static class RestorePointMessages
 
     private const string ProtectionOff =
         "No restore point was created because System Protection is turned off. To turn it on, open 'Create a restore point' from the Start menu, select your Windows drive and choose Configure.";
+
+    public const string Unexpected =
+        "No restore point was created because Windows reported an unexpected problem with System Restore. Installing continues.";
+
+    /// <summary>
+    /// A restore point's CIM creation time ("20261223101500.000000-000"), or null when it is missing or
+    /// malformed: the time is only shown to the user, so a bad value must not stop the restore point check.
+    /// </summary>
+    public static DateTime? ParseCreationTime(string? cim)
+    {
+        if (string.IsNullOrWhiteSpace(cim))
+        {
+            return null;
+        }
+
+        try
+        {
+            return ManagementDateTimeConverter.ToDateTime(cim);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return null;
+        }
+    }
 
     public static string ForReturnValue(uint code) => code switch
     {

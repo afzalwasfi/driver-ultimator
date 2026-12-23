@@ -35,7 +35,22 @@ public sealed class InstallCoordinator(
         if (createRestorePoint && restorePoints.IsSupported && offers.Any(o => o.Install.Method != InstallMethod.OpenUrl))
         {
             status?.Report("Creating a restore point");
-            var created = await restorePoints.CreateAsync("Driver Ultimator: before driver updates", ct).ConfigureAwait(false);
+            bool created;
+            try
+            {
+                created = await restorePoints.CreateAsync("Driver Ultimator: before driver updates", ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                created = false;
+            }
+            catch (Exception ex)
+            {
+                // A restore point is a safety net, not a requirement: its failure must not stop the drivers.
+                log.Error("Creating a restore point failed", ex);
+                created = false;
+            }
+
             log.Info(created ? "Restore point created" : "Restore point was not created");
             status?.Report(created ? "Restore point created" : "Windows did not create a restore point. Continuing.");
         }
