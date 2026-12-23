@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
+### Added
+
+- Before a BIOS or firmware update, BitLocker is paused for one restart and you are told to have your recovery key ready. If it can't be paused, the firmware is skipped and drivers still install. On Linux, a disk encryption warning is shown before firmware runs.
+- `dutool`, a command-line companion for scripts: `scan`, `find` and `download`, with JSON output. It never installs.
+- Driver backup core (export the drivers about to be replaced), not yet shown in the app.
+- RPM packaging for Fedora and openSUSE (untested on real machines), winget manifests, a privacy document, community files and third-party notices.
+
+### Fixed
+
+- Security: the vendor signer check only accepts the certificate's own name and organisation; cancelled downloads leave no partial files; oversized downloads stop; http links use https; a Lenovo extract command can only run the verified download.
+- Installs: vendor restart codes are read as documented; Stop waits for the current driver; a failed restore point no longer stops the batch; firmware and BIOS always go last and are never preselected.
+- Scans: Dell DCH packages now match devices and are compared by the driver they install; renamed Dell, HP and Lenovo packages no longer show as duplicates; Lenovo package rules are followed; newer drivers with a lower number (Thunderbolt) are offered; NVIDIA versions compare correctly; disabled devices are no longer "missing".
+- Find drivers: a file name could crash Download; Stop, All results and Search for this PC behave correctly; pasted queries are cleaned; later catalog pages are read.
+- Logs rotate and no longer contain your account name; Bluetooth device addresses are never sent to the Microsoft Update Catalog.
+- Linux: dnf5, zypper and pacman lists are read correctly, pkexec results are honest, settings, logs and cache follow the XDG folders.
+- Downloads are smaller: debug symbols are no longer shipped.
+
 ## [1.1.0] - 2026-12-23
 
 ### Added
@@ -57,7 +76,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows installer, Windows portable zip, Linux `.deb` package and AppImage, with SHA-256 checksums.
 - CI on Windows and Linux, and an automated release workflow.
 
-[Unreleased]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.3...v1.1.0
 [1.0.3]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.1...v1.0.2

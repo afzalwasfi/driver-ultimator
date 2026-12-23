@@ -117,4 +117,4 @@ body:
     attributes:
       label: Anything else
       description: |
-        What you expected, and anything you noticed. A log helps: it's in `%LOCALAPPDATA%\DriverUltimator\logs` on Windows and `~/.local/share/DriverUltimator/logs` on Linux. Remove serial numbers before attaching it.
+        What you expected, and anything you noticed. A log helps: it's in `%LOCALAPPDATA%\DriverUltimator\logs` on Windows and `~/.local/state/DriverUltimator/logs` on Linux. Remove serial numbers before attaching it.

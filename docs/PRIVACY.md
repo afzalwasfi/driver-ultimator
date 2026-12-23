@@ -49,7 +49,7 @@ Those tools contact your distribution's mirrors and the LVFS (fwupd's firmware s
 Everything goes in one folder, in the profile of the account the app runs as:
 
 - **Windows:** `%LOCALAPPDATA%\DriverUltimator`
-- **Linux:** `~/.local/share/DriverUltimator` (or `$XDG_DATA_HOME/DriverUltimator`)
+- **Linux:** settings in `~/.config/DriverUltimator`, logs in `~/.local/state/DriverUltimator`, catalogs and downloads in `~/.cache/DriverUltimator` (or the matching `$XDG_CONFIG_HOME`, `$XDG_STATE_HOME` and `$XDG_CACHE_HOME`)
 
 | Item | What it holds | Kept for |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ Nothing in these folders is ever uploaded. If you attach a log to a bug report, 
 Close Driver Ultimator, then delete the folder:
 
 - **Windows:** `rmdir /s /q "%LOCALAPPDATA%\DriverUltimator"` in a command prompt, or delete it in File Explorer.
-- **Linux:** `rm -rf ~/.local/share/DriverUltimator`
+- **Linux:** `rm -rf ~/.config/DriverUltimator ~/.local/state/DriverUltimator ~/.cache/DriverUltimator`
 
 Uninstalling the app does **not** remove this folder. If you ran the app as a different administrator account, or as root on Linux, that account has its own copy. Restore points and Timeshift snapshots belong to Windows and Timeshift. Manage them there.
 

@@ -105,7 +105,7 @@ body:
       description: |
         The app writes one log file a day, named `driver-ultimator-YYYY-MM-DD.log`, in:
         Windows: `%LOCALAPPDATA%\DriverUltimator\logs`
-        Linux: `~/.local/share/DriverUltimator/logs` (or `$XDG_DATA_HOME/DriverUltimator/logs` if you set `XDG_DATA_HOME`)
+        Linux: `~/.local/state/DriverUltimator/logs` (or `$XDG_STATE_HOME/DriverUltimator/logs` if you set `XDG_STATE_HOME`)
         Attach or paste the log from the day of the problem. Remove serial numbers and anything else you consider private first.
       render: text
 

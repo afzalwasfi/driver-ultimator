@@ -119,7 +119,7 @@ Windows only lets administrators install drivers and create restore points. Scan
 <details>
 <summary><b>Where does it keep its settings and downloads?</b></summary>
 
-In `%LOCALAPPDATA%\DriverUltimator` on Windows and `~/.local/share/DriverUltimator` on Linux: settings, logs, a catalog cache and the packages it downloaded to install. Uninstalling the app leaves this folder in place, so your settings survive a reinstall. Delete it to remove everything.
+In `%LOCALAPPDATA%\DriverUltimator` on Windows and in `~/.config`, `~/.local/state` and `~/.cache` under `DriverUltimator` on Linux: settings, logs, a catalog cache and the packages it downloaded to install. Uninstalling the app leaves this folder in place, so your settings survive a reinstall. Delete those folders to remove everything.
 </details>
 
 <details>
