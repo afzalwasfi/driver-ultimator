@@ -1,0 +1,144 @@
+{
+  "Devices" : [
+    {
+      "Name" : "UEFI dbx",
+      "DeviceId" : "362301da643102b9f38477387e2193e57abaa590",
+      "ParentDeviceId" : "a45df35ac0e948ee180fe216a5f703f32dda163f",
+      "Guid" : [
+        "f8ba2887-9411-5c36-9cee-88995bb39731",
+        "c6682ade-b5ec-57c4-b687-676351208742"
+      ],
+      "Summary" : "UEFI revocation database",
+      "Plugin" : "uefi_dbx",
+      "Protocols" : [
+        "org.uefi.dbx2"
+      ],
+      "Flags" : [
+        "internal",
+        "updatable",
+        "supported",
+        "registered",
+        "needs-reboot",
+        "only-version-upgrade",
+        "signed-payload"
+      ],
+      "Vendor" : "UEFI:Linux Foundation",
+      "VendorIds" : [
+        "UEFI:Linux Foundation"
+      ],
+      "Version" : "371",
+      "VersionLowest" : "371",
+      "VersionFormat" : "number",
+      "Icons" : [
+        "computer"
+      ],
+      "InstallDuration" : 1,
+      "Created" : 1734944521,
+      "Releases" : [
+        {
+          "AppstreamId" : "org.linuxfoundation.dbx.x64.UEFI-dbx.firmware",
+          "ReleaseId" : "102137",
+          "RemoteId" : "lvfs",
+          "Name" : "Secure Boot dbx",
+          "Summary" : "UEFI Secure Boot Forbidden Signature Database",
+          "Description" : "<p>This updates the dbx to the latest release from Microsoft which adds insecure versions of grub and shim to the list of forbidden signatures due to multiple discovered security updates.</p><ul><li>Revokes vulnerable bootloaders</li><li>Requires a restart &amp; Secure Boot</li></ul>",
+          "Version" : "20230501",
+          "Filename" : "DBXUpdate-20230501-x64.cab",
+          "Protocol" : "org.uefi.dbx2",
+          "Categories" : [
+            "X-Configuration"
+          ],
+          "Checksum" : [
+            "b3d4a5f2b7cc4b2e1c1d29d84ec0d7f2a6f2e4c1",
+            "9f2a6cf3a3ff4cbbb2e6a3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+          ],
+          "Tags" : [
+            "x64"
+          ],
+          "License" : "LicenseRef-proprietary",
+          "Size" : 13501,
+          "Created" : 1682899200,
+          "Locations" : [
+            "https://fwupd.org/downloads/2ce4e8a0f1a9a4fb3d4b9e8e1c1f1d6b9e1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6-DBXUpdate-20230501-x64.cab"
+          ],
+          "Homepage" : "https://uefi.org/revocationlistfile",
+          "Urgency" : "high",
+          "Vendor" : "Linux Foundation",
+          "Flags" : [
+            "is-upgrade"
+          ],
+          "InstallDuration" : 1
+        }
+      ]
+    },
+    {
+      "Name" : "Unifying Receiver",
+      "DeviceId" : "2b2a7a1b1b0a6c3d3e4f5a6b7c8d9e0f1a2b3c4d",
+      "Guid" : [
+        "9d131a0c-a606-580f-8eda-80587250b8d6"
+      ],
+      "Summary" : "Miniaturised USB wireless receiver",
+      "Plugin" : "logitech_hidpp",
+      "Protocols" : [
+        "com.logitech.unifying"
+      ],
+      "Flags" : [
+        "updatable",
+        "supported",
+        "registered",
+        "can-verify",
+        "has-multiple-branches"
+      ],
+      "Vendor" : "Logitech, Inc.",
+      "VendorIds" : [
+        "USB:0x046D"
+      ],
+      "Version" : "RQR12.10_B0032",
+      "VersionFormat" : "plain",
+      "Icons" : [
+        "preferences-desktop-keyboard"
+      ],
+      "InstallDuration" : 30,
+      "Created" : 1734944521,
+      "Releases" : [
+        {
+          "AppstreamId" : "com.logitech.Unifying.RQR12.firmware",
+          "RemoteId" : "lvfs",
+          "Summary" : "Firmware for the Logitech Unifying receiver",
+          "Description" : "<p>This release addresses a security vulnerability.</p>",
+          "Version" : "RQR12.11_B0032",
+          "Filename" : "RQR12.11_B0032.cab",
+          "Protocol" : "com.logitech.unifying",
+          "Categories" : [
+            "X-Device"
+          ],
+          "Checksum" : [
+            "c8a1e7a4a9e5b2d3c4f5a6b7c8d9e0f1a2b3c4d5"
+          ],
+          "License" : "LicenseRef-proprietary",
+          "Size" : 31232,
+          "Created" : 1560038400,
+          "Locations" : [
+            "https://fwupd.org/downloads/RQR12.11_B0032.cab"
+          ],
+          "Homepage" : "https://www.logitech.com/",
+          "Vendor" : "Logitech",
+          "Flags" : [
+            "is-upgrade"
+          ],
+          "InstallDuration" : 30
+        },
+        {
+          "AppstreamId" : "com.logitech.Unifying.RQR12.firmware",
+          "RemoteId" : "lvfs",
+          "Summary" : "Firmware for the Logitech Unifying receiver",
+          "Version" : "RQR12.10_B0032",
+          "Created" : 1528156800,
+          "Flags" : [
+            "is-downgrade"
+          ]
+        }
+      ]
+    }
+  ]
+}

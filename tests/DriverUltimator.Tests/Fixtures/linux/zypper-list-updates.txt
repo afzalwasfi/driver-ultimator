@@ -1,0 +1,5 @@
+S | Repository           | Name                   | Current Version      | Available Version    | Arch
+--+----------------------+------------------------+----------------------+----------------------+-------
+v | Main Update Repository | kernel-default       | 6.4.0-150600.23.25.1 | 6.4.0-150600.23.30.1 | x86_64
+v | Main Update Repository | kernel-firmware-intel | 20240911-150600.3.6.1 | 20241128-150600.3.9.1 | noarch
+v | Main Update Repository | vim                  | 9.1.0836-150500.20.15.1 | 9.1.0836-150500.20.18.1 | x86_64

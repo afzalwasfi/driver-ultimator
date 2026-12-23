@@ -1,0 +1,11 @@
+Devices with no available firmware updates:
+ • USB3.1 Hub
+ • System Firmware
+ • UEFI Device Firmware
+{
+  "Error" : {
+    "Domain" : "FwupdError",
+    "Code" : 9,
+    "Message" : "No updatable devices"
+  }
+}

@@ -1,0 +1,20 @@
+== /sys/devices/pci0000:00/0000:00:1c.4/0000:03:00.0 ==
+modalias : pci:v000014E4d000043B1sv0000103Csd0000804Abc02sc80i00
+vendor   : Broadcom Inc. and subsidiaries
+model    : BCM4352 802.11ac Dual Band Wireless Network Adapter
+driver   : bcmwl-kernel-source - distro non-free recommended
+
+== /sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0 ==
+modalias : pci:v000010DEd00001C8Dsv0000103Csd000084DAbc03sc02i00
+vendor   : NVIDIA Corporation
+model    : GP107M [GeForce GTX 1050 Mobile]
+driver   : nvidia-driver-535 - distro non-free
+driver   : nvidia-driver-470 - distro non-free
+driver   : nvidia-driver-550 - distro non-free recommended
+driver   : nvidia-driver-535-server - distro non-free
+driver   : xserver-xorg-video-nouveau - distro free builtin
+
+== /sys/devices/virtual/dmi/id ==
+modalias : dmi:bvnInsyde:bvrF.27:bd06/14/2023:br15.27:efr87.19:svnHP:pnHPPavilionGamingLaptop15-cx0xxx:pvrType1ProductConfigId:rvnHP:rn84DA:rvr87.19:cvnHP:ct10:cvrChassisVersion:skuHP:
+driver   : oem-somerville-tentacool-meta - third-party free recommended
+
