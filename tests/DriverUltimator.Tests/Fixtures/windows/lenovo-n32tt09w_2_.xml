@@ -1,0 +1,77 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Package name="FWU_TBT_N32TT" id="n32tt09w" version="1.2.28.0" hide="False">
+  <Title default="EN">
+    <Desc id="EN">Intel Thunderbolt Retimer Firmware - 10 (20H2 or Later)/11 (21H2 or Later)</Desc>
+  </Title>
+  <Severity type="2" />
+  <ExtractCommand>n32tt09w.exe /VERYSILENT /DIR=%PACKAGEPATH% /EXTRACT="YES"</ExtractCommand>
+  <ReleaseDate>2023-02-14</ReleaseDate>
+  <Reboot type="5" />
+  <PackageType type="4" />
+  <Install rc="0" rccancel="20" type="cmd" default="EN">
+    <Cmdline id="EN">%PACKAGEPATH%\FWCapUpdate.exe /silent</Cmdline>
+  </Install>
+  <DetectInstall>
+    <_Driver>
+      <HardwareID>UEFI\RES_{AA096A98-94E6-479B-92F7-5771F6F2D96F}</HardwareID>
+      <Date>2022-05-16</Date>
+      <Version>1.2.28.0^</Version>
+    </_Driver>
+  </DetectInstall>
+  <Dependencies>
+    <And>
+      <And>
+        <Not>
+          <_Bios>
+            <Level>N32ET0*</Level>
+            <Level>N32ET1*</Level>
+            <Level>N32ET2*</Level>
+          </_Bios>
+        </Not>
+        <_Bios>
+          <Level>N32ET*</Level>
+        </_Bios>
+      </And>
+      <Or>
+        <_OS>
+          <OS>WIN11</OS>
+        </_OS>
+        <And>
+          <_OS>
+            <OS>WIN10</OS>
+            <OS>WIN10.*</OS>
+            <OS>WIN10-ENT</OS>
+            <OS>WIN10-ENT.*</OS>
+            <OS>WIN10-PRO</OS>
+            <OS>WIN10-PRO.*</OS>
+          </_OS>
+          <_CPUAddressWidth>
+            <AddressWidth>64</AddressWidth>
+          </_CPUAddressWidth>
+          <_WindowsBuildVersion>
+            <Version>19042^</Version>
+          </_WindowsBuildVersion>
+        </And>
+      </Or>
+      <Or>
+        <_PnPID>UEFI\RES_{AA096A98-94E6-479B-92F7-5771F6F2D96F}</_PnPID>
+      </Or>
+    </And>
+  </Dependencies>
+  <Files>
+    <Installer>
+      <File>
+        <Name>n32tt09w.exe</Name>
+        <CRC>4B24A24E4890C7C81F87864119DC8BFAAE746D39602E6911CFFFC14304431F08</CRC>
+        <Size>1245208</Size>
+      </File>
+    </Installer>
+    <Readme default="EN">
+      <File id="EN">
+        <Name>n32tt09w.txt</Name>
+        <CRC>05B28DB156F02896744316671D077EE535B8C4783D957EBF23B08ABE3881D698</CRC>
+        <Size>7827</Size>
+      </File>
+    </Readme>
+  </Files>
+</Package>

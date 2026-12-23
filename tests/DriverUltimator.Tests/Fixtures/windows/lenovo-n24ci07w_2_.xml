@@ -1,0 +1,62 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Package name="FWU_CHIC_N24CI" id="n24ci07w" version="1013" hide="False">
+  <Title default="EN">
+    <Desc id="EN">Chicony Integrated IR Camera Firmware - 10 [64]</Desc>
+  </Title>
+  <Severity type="1" />
+  <ExtractCommand>n24ci07w.exe /VERYSILENT /DIR=%PACKAGEPATH% /EXTRACT="YES"</ExtractCommand>
+  <ReleaseDate>2018-12-06</ReleaseDate>
+  <Reboot type="1" />
+  <PackageType type="4" />
+  <Install rc="0" type="cmd" default="EN">
+    <Cmdline id="EN">%PACKAGEPATH%\FWUpdate.exe /forcerestart</Cmdline>
+  </Install>
+  <DetectInstall />
+  <Dependencies>
+    <And>
+      <_OS>
+        <OS>WIN10</OS>
+        <OS>WIN10.*</OS>
+        <OS>WIN10-ENT</OS>
+        <OS>WIN10-ENT.*</OS>
+        <OS>WIN10-PRO</OS>
+        <OS>WIN10-PRO.*</OS>
+      </_OS>
+      <_CPUAddressWidth>
+        <AddressWidth>64</AddressWidth>
+      </_CPUAddressWidth>
+      <_ExternalDetection rc="0">%PACKAGEPATH%\n24ci07w_version.exe /versiontable n24ci07w_spcfwversions.config</_ExternalDetection>
+      <Or>
+        <_PnPID>USB\VID_04F2&amp;PID_B613</_PnPID>
+      </Or>
+    </And>
+  </Dependencies>
+  <Files>
+    <Installer>
+      <File>
+        <Name>n24ci07w.exe</Name>
+        <CRC>60E40C74BE4DAAFFF24E9F9D56BEADBBC9F7D23886D48986448BF435A2B6D1B2</CRC>
+        <Size>1197984</Size>
+      </File>
+    </Installer>
+    <Readme default="EN">
+      <File id="EN">
+        <Name>n24ci07w.txt</Name>
+        <CRC>4D8CBE1958086545ED7208B9D8E53809721A0EAC3460C050D21EE9253D4192D8</CRC>
+        <Size>6299</Size>
+      </File>
+    </Readme>
+    <External>
+      <File>
+        <Name>n24ci07w_version.exe</Name>
+        <CRC>2AC2EEA91DFC755AB5BAFB330EA8506ECDCCFDF8831DB17C4267313BBEC87185</CRC>
+        <Size>329000</Size>
+      </File>
+      <File>
+        <Name>n24ci07w_spcfwversions.config</Name>
+        <CRC>3D28101C0BE4AA002EB0E3964C955ECDEF6323FFE762A7892067EF178D440E68</CRC>
+        <Size>332</Size>
+      </File>
+    </External>
+  </Files>
+</Package>
