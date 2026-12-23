@@ -29,16 +29,18 @@ distributions), and recommends `fwupd` for firmware updates.
 
 ## Building
 
-On Fedora 42 or newer (or in a `fedora` container):
+On a current Fedora release (or in a `fedora` container), with Microsoft's .NET 10 SDK
+installed through `dotnet-install.sh` or, in CI, `actions/setup-dotnet`:
 
 ```sh
-sudo dnf install rpm-build desktop-file-utils cpio dotnet-sdk-10.0
+sudo dnf install rpm-build desktop-file-utils cpio libicu
 packaging/rpm/build-rpm.sh            # version from Directory.Build.props
 packaging/rpm/build-rpm.sh 1.2.0      # or an explicit version
 ```
 
-Any .NET 10 SDK works, including one from `dotnet-install.sh`. To package a publish output
-that already exists, set `PUBLISH_DIR=/path/to/publish/linux-x64`.
+Fedora's own `dotnet-sdk-10.0` package has not been tried. It has to satisfy `global.json`
+and be able to publish a self-contained linux-x64 app. To package a publish output that
+already exists, set `PUBLISH_DIR=/path/to/publish/linux-x64`.
 
 Versions with a pre-release part, such as `1.2.0-beta.1`, become `1.2.0~beta.1` inside the
 RPM so that they sort before `1.2.0`. The file name in `dist/` keeps the plain version,

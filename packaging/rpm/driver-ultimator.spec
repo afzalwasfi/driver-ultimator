@@ -25,7 +25,7 @@
 %global _build_id_links none
 
 %global exe_name DriverUltimator
-%global install_dir /opt/%{name}
+%global install_dir /opt/driver-ultimator
 
 Name:           driver-ultimator
 Version:        %{du_version}
@@ -116,6 +116,6 @@ install -D -m 0644 icon-512.png %{buildroot}%{_datadir}/icons/hicolor/512x512/ap
 %{_datadir}/icons/hicolor/512x512/apps/%{name}.png
 
 %changelog
-* Wed Dec 23 2026 afzalwasfi <110922714+afzalwasfi@users.noreply.github.com> - 1.1.0-1
+* Wed Dec 23 2026 afzalwasfi <110922714+afzalwasfi@users.noreply.github.com> - %{version}-%{release}
 - Package Driver Ultimator as an RPM for Fedora and openSUSE.
 - Release notes for each version are in CHANGELOG.md.
