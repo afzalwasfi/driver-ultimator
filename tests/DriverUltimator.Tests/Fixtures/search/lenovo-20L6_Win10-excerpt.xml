@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?><packages count="5">
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n20pb10w_2_.xml</location>
+    <category>Docking Station and Port Replicator</category>
+    <oslangs></oslangs>
+    <checksum type="sha256">5de9640515288beacd92a0cdfbab35bb34d21091ac0881d1a53d6c003b8c4b37</checksum>
+  </package>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n24au05w_2_.xml</location>
+    <category>Audio</category>
+    <oslangs></oslangs>
+    <checksum type="sha256">b1813a2ec77ddc0f141a4efe29d43348863c9f6765ff4086080d80d75d2f858c</checksum>
+  </package>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n24th13w_ndch_2_.xml</location>
+    <category>USB Device FireWire IEEE 1394 Thunderbolt</category>
+    <oslangs></oslangs>
+    <checksum type="sha256">2f0aa33cd8fdec639abc66c04f3223fd6370b760bf2e388e9e8f45adc5f33792</checksum>
+  </package>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n24th13w_dch_2_.xml</location>
+    <category>USB Device FireWire IEEE 1394 Thunderbolt</category>
+    <oslangs></oslangs>
+    <checksum type="sha256">0c5ad621375935fb17f10b3980f9ffa0dfbb69af03b08557ee6383ee006280c6</checksum>
+  </package>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n24uj43w_2_.xml</location>
+    <category>BIOS UEFI</category>
+    <oslangs></oslangs>
+    <checksum type="sha256">8f87d45642f3215c6aab5f36709d78563f9126659dc880e77960fb24b88af100</checksum>
+  </package>
+</packages>
