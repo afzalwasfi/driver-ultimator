@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/afzalwasfi/driver-ultimator/security/advisories/new
+    about: Please report security problems privately, not in a public issue.
+  - name: Download the latest release
+    url: https://github.com/afzalwasfi/driver-ultimator/releases/latest
+    about: Check that you are on the newest version before reporting a bug.

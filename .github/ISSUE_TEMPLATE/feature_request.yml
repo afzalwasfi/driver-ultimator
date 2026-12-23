@@ -1,0 +1,45 @@
+name: Feature request
+description: Suggest an improvement or a new official driver source.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Driver Ultimator only uses official sources: manufacturer catalogs, the Microsoft Update Catalog, fwupd/LVFS and distribution packages. Requests to add unofficial driver-pack sites will be closed.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation, e.g. "My Acer laptop's touchpad driver is never found".
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+
+  - type: input
+    id: source
+    attributes:
+      label: Official source (if this is about a new source)
+      description: Link to the manufacturer's official catalog, API or download page.
+      placeholder: "https://..."
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - Windows
+        - Linux
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
