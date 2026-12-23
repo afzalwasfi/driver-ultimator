@@ -131,7 +131,7 @@ public sealed class InstallCoordinator(
             }
 
             progress?.Report(new InstallProgress(offer, InstallStage.Installing));
-            var workDir = Path.Combine(batchDir, Sanitize(offer.SourceId + "-" + offer.Version));
+            var workDir = Path.Combine(batchDir, WorkDirectoryName(offer));
             Directory.CreateDirectory(workDir);
 
             // Never pass the caller's token on: cancelling it would kill the installer halfway.
@@ -176,6 +176,18 @@ public sealed class InstallCoordinator(
         InstallMethod.LenovoPackage => !string.IsNullOrWhiteSpace(install.ExtractCommand),
         _ => false,
     };
+
+    /// <summary>
+    /// The folder a package is unpacked and logged in. Source and version alone are not unique (Dell versions
+    /// such as "A00" repeat across packages, and one batch folder is shared by calls in the same second), and a
+    /// shared folder let one package wipe another's unpacked files or overwrite its Dell log. A short hash of
+    /// the package key keeps each package's folder its own.
+    /// </summary>
+    internal static string WorkDirectoryName(DriverOffer offer)
+    {
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(PackageKey(offer)));
+        return Sanitize(offer.SourceId + "-" + offer.Version) + "-" + Convert.ToHexStringLower(hash.AsSpan(0, 4));
+    }
 
     private static string Sanitize(string name)
     {

@@ -168,6 +168,18 @@ public class InstallCoordinatorTests
     public void Methods_that_start_the_download_are_known(InstallMethod method, string? extract, bool runs) =>
         Assert.Equal(runs, InstallCoordinator.RunsDownloadedFile(new InstallSpec { Method = method, ExtractCommand = extract }));
 
+    [Fact]
+    public void Packages_with_the_same_source_and_version_get_their_own_folders()
+    {
+        var audio = Offer("audio", "https://downloads.dell.com/FOLDER1/1/Audio_Driver_A00.EXE") with { SourceId = "dell", Version = "A00" };
+        var camera = Offer("camera", "https://downloads.dell.com/FOLDER2/1/Camera_Driver_A00.EXE") with { SourceId = "dell", Version = "A00" };
+        var sameAudio = audio with { DeviceInstanceId = "audio2" };
+
+        Assert.NotEqual(InstallCoordinator.WorkDirectoryName(audio), InstallCoordinator.WorkDirectoryName(camera));
+        Assert.Equal(InstallCoordinator.WorkDirectoryName(audio), InstallCoordinator.WorkDirectoryName(sameAudio));
+        Assert.StartsWith("dell-A00-", InstallCoordinator.WorkDirectoryName(audio), StringComparison.Ordinal);
+    }
+
     private sealed class RejectingVerifier : ISignatureVerifier
     {
         public List<string> Checked { get; } = [];
