@@ -195,7 +195,7 @@ internal sealed class HpReferenceCatalog
             DeviceInstanceId = instanceId,
             Category = category,
             Description = packageNote,
-            IsFirmware = WindowsCatalogHelpers.LooksLikeFirmware(s.Category),
+            IsFirmware = IsFirmware(s),
             Download = new DownloadSpec
             {
                 Url = url,
@@ -212,6 +212,14 @@ internal sealed class HpReferenceCatalog
             DetailsUrl = string.IsNullOrWhiteSpace(s.ReleaseNotesUrl) ? null : WindowsCatalogHelpers.TryUri(WithScheme(s.ReleaseNotesUrl)),
         };
     }
+
+    /// <summary>
+    /// BIOS and firmware categories, and any SoftPaq whose name says it is firmware. HP files TPM firmware under
+    /// "Software - Security" and the ELAN fingerprint firmware flasher under a driver category, and both must
+    /// never be pre-selected.
+    /// </summary>
+    internal static bool IsFirmware(HpSolution s) =>
+        WindowsCatalogHelpers.LooksLikeFirmware(s.Category) || s.Name.Contains("Firmware", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>HP writes URLs without a scheme ("ftp.hp.com/pub/softpaq/..."); they are served over HTTPS.</summary>
     private static string WithScheme(string url) =>

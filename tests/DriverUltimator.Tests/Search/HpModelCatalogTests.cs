@@ -237,6 +237,20 @@ public class HpReferenceCatalogAllOffersTests
     }
 
     [Fact]
+    public void Tpm_firmware_filed_as_security_software_is_firmware()
+    {
+        // 83B2 Windows 10 22H2 lists "HP TPM Firmware (IFX)" under "Software - Security"; Find preselects every
+        // offer that is not firmware.
+        var offers = HpReferenceCatalog.Parse(XDocument.Parse(Fixture.Read("search", "hp-ref-83b2-10.0.22h2-supersedence.xml")))
+            .AllOffers("hp", "HP official catalog");
+
+        var tpm = offers.Single(o => o.Title == "HP TPM Firmware (IFX)");
+        Assert.Equal("Software - Security", tpm.Category);
+        Assert.True(tpm.IsFirmware);
+        Assert.All(offers.Where(o => o.Title != tpm.Title), o => Assert.False(o.IsFirmware));
+    }
+
+    [Fact]
     public void Offers_are_ordered_by_category_then_title()
     {
         Assert.Equal("BIOS", Offers[0].Category);

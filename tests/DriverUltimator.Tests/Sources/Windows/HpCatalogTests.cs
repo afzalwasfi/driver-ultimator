@@ -143,6 +143,23 @@ public class HpReferenceCatalogTests
         Assert.Equal("Network", offer.Category);
     }
 
+    [Fact]
+    public void A_firmware_flasher_filed_as_a_driver_is_firmware()
+    {
+        // Real lines from 8808 (Windows 10 22H2): HP files the ELAN firmware flasher under "Driver - Keyboard, Mouse
+        // and Input Devices" and gives its line a higher driver version than the sensor driver itself, so the scan
+        // would rank the flasher as the best "driver" for the fingerprint reader.
+        var catalog = HpReferenceCatalog.Parse(XDocument.Parse(Fixture.Read("windows", "hp-ref-8808-elan-fingerprint-excerpt.xml")));
+        var sensor = TestSystems.Device("fingerprint", @"USB\VID_04F3&PID_0C5E&REV_0300", @"USB\VID_04F3&PID_0C5E");
+
+        var offers = catalog.BuildOffers([sensor], "hp", "HP");
+
+        var flasher = offers.Single(o => o.Title == "ELAN 80ST Fingerprint Firmware Update Utility");
+        Assert.Equal("5.2.3147.10209", flasher.ComparableVersion);
+        Assert.True(flasher.IsFirmware);
+        Assert.False(offers.Single(o => o.Title == "ELAN Fingerprint Sensor Driver").IsFirmware);
+    }
+
     [Theory]
     [InlineData("Driver - Graphics", "Graphics")]
     [InlineData("Driver - Keyboard, Mouse and Input Devices", "Keyboard, Mouse and Input Devices")]

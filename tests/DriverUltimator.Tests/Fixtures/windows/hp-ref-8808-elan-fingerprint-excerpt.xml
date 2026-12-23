@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ImagePal>
+  <SystemInfo>
+    <System>
+      <SystemID>8808</SystemID>
+    </System>
+  </SystemInfo>
+  <Devices>
+    <Device>
+      <DeviceId>USB\VID_04F3&amp;PID_0C5E</DeviceId>
+      <FriendlyName>ELAN WBF Fingerprint Sensor</FriendlyName>
+      <DriverVersion>5.2.3147.10209</DriverVersion>
+      <DriverDate>03/05/2024</DriverDate>
+      <Solutions>
+        <UpdateInfo IdRef="sp160106" />
+      </Solutions>
+    </Device>
+    <Device>
+      <DeviceId>USB\VID_04F3&amp;PID_0C5E</DeviceId>
+      <FriendlyName>ELAN WBF Fingerprint Sensor</FriendlyName>
+      <DriverVersion>3.2.12011.10057</DriverVersion>
+      <DriverDate>06/11/2024</DriverDate>
+      <Solutions>
+        <UpdateInfo IdRef="sp153622" />
+      </Solutions>
+    </Device>
+  </Devices>
+  <Solutions>
+    <UpdateInfo ColId="COL129694" ItemId="ob-350470-1">
+      <Id>sp160106</Id>
+      <Name>ELAN 80ST Fingerprint Firmware Update Utility</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>3014</Version>
+      <Vendor>Elan</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>HPUP.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp160001-160500/sp160106.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp160001-160500/sp160106.html</ReleaseNotesUrl>
+      <SHA256>658E25842CB9825DDC280B6B7FA536EB1DA52B326EFC8D63D45B73FBA9D5B51C</SHA256>
+      <Size>2791040</Size>
+      <DateReleased>2025-06-05</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, W11_23H2, W11_24H2, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp152998" ColId="COL101772" ItemId="ob-334541-1">
+      <Id>sp153622</Id>
+      <Name>ELAN Fingerprint Sensor Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>3.2.12011.10057</Version>
+      <Vendor>Elan</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>HPUP.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp153501-154000/sp153622.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp153501-154000/sp153622.html</ReleaseNotesUrl>
+      <SHA256>5ECD7B115530BEB83B378EBD5A140422C46D17E8BFFA4F609EFAC91212E37BF6</SHA256>
+      <Size>1584424</Size>
+      <DateReleased>2024-07-16</DateReleased>
+      <SupportedOS>W11, W11_21H2, W11_22H2, W11_23H2, W11_24H2, W11IOT_24H2, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2, WTIOT64_21H2</SupportedOS>
+    </UpdateInfo>
+  </Solutions>
+  <Solutions-Superseded />
+</ImagePal>

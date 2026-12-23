@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ImagePal>
+  <SystemInfo>
+    <System>
+      <SystemID>83B2</SystemID>
+    </System>
+  </SystemInfo>
+  <Devices>
+    <Device>
+      <DeviceId>ACPI\SYN3069</DeviceId>
+      <FriendlyName>Synaptics Pointing Device</FriendlyName>
+      <DriverVersion>19.5.9.23</DriverVersion>
+      <DriverDate>08/15/2018</DriverDate>
+      <Solutions>
+        <UpdateInfo IdRef="sp91849" />
+      </Solutions>
+    </Device>
+    <Device>
+      <DeviceId>ACPI\SYN3071</DeviceId>
+      <FriendlyName>Synaptics Touchpad</FriendlyName>
+      <DriverVersion>19.5.9.50</DriverVersion>
+      <DriverDate>01/14/2021</DriverDate>
+      <Solutions>
+        <UpdateInfo IdRef="sp113523" />
+      </Solutions>
+    </Device>
+    <Device>
+      <DeviceId>USB\VID_04F2&amp;PID_B5EE&amp;MI_00</DeviceId>
+      <FriendlyName>USB Composite Device</FriendlyName>
+      <DriverVersion>5.0.8.63</DriverVersion>
+      <DriverDate>10/16/2023</DriverDate>
+      <Solutions>
+        <UpdateInfo IdRef="sp153178" />
+      </Solutions>
+    </Device>
+  </Devices>
+  <Solutions>
+    <UpdateInfo Supersedes="sp94796" ColId="COL84001" ItemId="ob-272737-1">
+      <Id>sp113523</Id>
+      <Name>HP Pointing Device Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>18.0.34.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>"Setup.exe"</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp113501-114000/sp113523.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp113501-114000/sp113523.html</ReleaseNotesUrl>
+      <SHA256>83925E632E8AAB2237BD442A75580740E54434EE80F6D7B7556E63FB536643E7</SHA256>
+      <Size>16683224</Size>
+      <DateReleased>2021-04-27</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, WT64_1709, WT64_1803, WT64_1809, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp88383" ColId="COL84001" ItemId="ob-218538-2">
+      <Id>sp91849</Id>
+      <Name>HP Pointing Device Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>18.0.20.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Critical</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>Setup.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp91501-92000/sp91849.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp91501-92000/sp91849.html</ReleaseNotesUrl>
+      <SHA256>FFA76D080FF75010DFF9B9E599D615A3FB0AE515D9186EE23DCFCEB8450F9D60</SHA256>
+      <Size>16811584</Size>
+      <DateReleased>2018-09-07</DateReleased>
+      <SupportedOS>WT64, WTIOT64</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp90264" ColId="COL84001" ItemId="ob-216153-2">
+      <Id>sp88383</Id>
+      <Name>HP Pointing Device Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>18.0.15.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>Setup.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp88001-88500/sp88383.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp88001-88500/sp88383.html</ReleaseNotesUrl>
+      <SHA256>EF1D270ACEC8EA4AC301371A065CF1F5636E1B2AFD95BD7442DCE26F2723BB6D</SHA256>
+      <Size>16758968</Size>
+      <DateReleased>2018-06-10</DateReleased>
+      <SupportedOS>WT64, WTIOT64</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo ColId="COL84001" ItemId="ob-207303-2">
+      <Id>sp86721</Id>
+      <Name>HP Pointing Device Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>18.0.15.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>Setup.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp86501-87000/sp86721.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp86501-87000/sp86721.html</ReleaseNotesUrl>
+      <SHA256>A2F9F0EC3CB938EF4C9765EEBF4B2144F9247D8B74C498CF64B0BD456CAE9361</SHA256>
+      <Size>16758816</Size>
+      <DateReleased>2018-03-13</DateReleased>
+      <SupportedOS>WT64, WTIOT64</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp105587" ColId="COL78884" ItemId="ob-340686-1">
+      <Id>sp153178</Id>
+      <Name>HP Universal Camera Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>RTK20296.SPS50863</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>HPUP.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp153001-153500/sp153178.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp153001-153500/sp153178.html</ReleaseNotesUrl>
+      <SHA256>27E6219166FEB245FBC2AD9F75CB8023084E7F4C883C1B78FB94BEDA43752010</SHA256>
+      <Size>29409952</Size>
+      <DateReleased>2024-05-29</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, W11_23H2, W11_24H2, WES7E32, WES7E64, WT64_1803, WT64_1809, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2, WTIOT64_1809</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp87023" ColId="COL78884" ItemId="ob-238909-2">
+      <Id>sp95765</Id>
+      <Name>HP Universal Camera Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>RTK20082.SPS50815</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>Setup.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp95501-96000/sp95765.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp95501-96000/sp95765.html</ReleaseNotesUrl>
+      <SHA256>C3EB40DB8D1D1071EBD4055707815423335ECCAE8BD46ED682F52DB3F6EB508A</SHA256>
+      <Size>41251280</Size>
+      <DateReleased>2019-04-22</DateReleased>
+      <SupportedOS>W732EN, W732HB, W732HP, W732PR, W732SE, W732UL, W764EN, W764HB, W764HP, W764PR, W764UL, WES7E32, WES7E64, WT64, WTIOT32</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo ColId="COL106405,COL95000" ItemId="ob-272765-1,vc-240112-2">
+      <Id>sp94937</Id>
+      <Name>HP TPM Firmware (IFX)</Name>
+      <Category>Software - Security</Category>
+      <Version>7.85.4555.0</Version>
+      <Vendor>Infineon</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>false</SSMCompliant>
+      <DPBCompliant>false</DPBCompliant>
+      <SilentInstall>install.cmd</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp94501-95000/sp94937.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp94501-95000/sp94937.html</ReleaseNotesUrl>
+      <SHA256>0CE01EDD2F90ACF76D4DD17112ED009D9FC23545631FD43FFDCF20AA67DFA4B1</SHA256>
+      <Size>11527584</Size>
+      <DateReleased>2019-05-24</DateReleased>
+      <SupportedOS>WT32, WT64, WTIOT32</SupportedOS>
+    </UpdateInfo>
+  </Solutions>
+  <Solutions-Superseded>
+    <UpdateInfo Supersedes="sp91849" ColId="COL84001" ItemId="ob-226420-2">
+      <Id>sp94796</Id>
+      <Name>HP Pointing Device Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>18.0.22.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>Setup.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp94501-95000/sp94796.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp94501-95000/sp94796.html</ReleaseNotesUrl>
+      <SHA256>673B08D00912191C5CBC3AA71E100C8BD6C05C5AD7A1022B51FF8CD78A28FFC5</SHA256>
+      <Size>17378608</Size>
+      <DateReleased>2019-01-23</DateReleased>
+      <SupportedOS>WT64</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp86721" ColId="COL84001" ItemId="ob-215994-2">
+      <Id>sp90264</Id>
+      <Name>HP Pointing Device Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>18.0.19.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>Setup.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp90001-90500/sp90264.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp90001-90500/sp90264.html</ReleaseNotesUrl>
+      <SHA256>AF275C0913A7F6699DD749DE09D152F55B77BC13D8E84E5E78693494257A3527</SHA256>
+      <Size>16817448</Size>
+      <DateReleased>2018-07-30</DateReleased>
+      <SupportedOS>WT64, WTIOT64</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp99536" ColId="COL78884" ItemId="ob-257448-1">
+      <Id>sp105587</Id>
+      <Name>HP Universal Camera Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>RTK20118.SPS50822</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>Setup.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp105501-106000/sp105587.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp105501-106000/sp105587.html</ReleaseNotesUrl>
+      <SHA256>8E19A37275461544E2E16F8D60A7E5DC13C9296D451FE4DB528CDFBC17CD9E35</SHA256>
+      <Size>39807264</Size>
+      <DateReleased>2020-06-18</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, W11_23H2, W732EN, W732HB, W732HP, W732PR, W732SE, W732UL, W764EN, W764HB, W764HP, W764PR, W764UL, WES7E32, WES7E64, WT64_1803, WT64_1809, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2, WTIOT64_1809</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp95765" ColId="COL78884,COL91536" ItemId="ob-246330-2,vc-240442-2">
+      <Id>sp99536</Id>
+      <Name>HP Universal Camera Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>RTK20095.SPS50816</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>Setup.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp99501-100000/sp99536.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp99501-100000/sp99536.html</ReleaseNotesUrl>
+      <SHA256>C5B541635276E859204185313D7064F2D197D1D7484134CFAA4636E8D2881F62</SHA256>
+      <Size>42287976</Size>
+      <DateReleased>2019-10-07</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, W11_23H2, W11_24H2, W732EN, W732HB, W732HP, W732PR, W732SE, W732UL, W764EN, W764HB, W764HP, W764PR, W764UL, WT64_1803, WT64_1809, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2, WTIOT32, WTIOT64_1809</SupportedOS>
+    </UpdateInfo>
+  </Solutions-Superseded>
+</ImagePal>
