@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 using DriverUltimator.Core.Abstractions;
 using DriverUltimator.Core.Models;
@@ -21,14 +23,31 @@ public sealed class ProcessRunner : IProcessRunner
     /// <summary>For tests: a shorter wait for output after exit.</summary>
     internal ProcessRunner(TimeSpan outputGrace) => _outputGrace = outputGrace;
 
-    public async Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken ct, string? workingDirectory = null)
+    private static readonly Lazy<Encoding> ConsoleEncoding = new(GetConsoleEncoding);
+
+    public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken ct, string? workingDirectory = null) =>
+        RunAsync(fileName, arguments, timeout, ct, workingDirectory, outputEncoding: null);
+
+    /// <summary>Like the other overload, decoding the program's output with <paramref name="outputEncoding"/>.</summary>
+    /// <param name="outputEncoding">
+    /// How the program writes its output. Null means the console code page: on Windows the OEM code page
+    /// (what cmd, expand, pnputil and PowerShell 5 write to a pipe), elsewhere UTF-8.
+    /// </param>
+    public async Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken ct, string? workingDirectory, Encoding? outputEncoding)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        ArgumentNullException.ThrowIfNull(arguments);
+        ct.ThrowIfCancellationRequested();
+
+        var encoding = outputEncoding ?? ConsoleEncoding.Value;
         var psi = new ProcessStartInfo(fileName)
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true,
+            StandardOutputEncoding = encoding,
+            StandardErrorEncoding = encoding,
         };
         if (workingDirectory is not null)
         {
@@ -66,15 +85,7 @@ public sealed class ProcessRunner : IProcessRunner
         }
         catch (OperationCanceledException)
         {
-            try
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            catch (InvalidOperationException)
-            {
-                // Already exited.
-            }
-
+            KillTree(process);
             await readCts.CancelAsync().ConfigureAwait(false);
             if (ct.IsCancellationRequested)
             {
@@ -98,6 +109,51 @@ public sealed class ProcessRunner : IProcessRunner
         }
 
         return new ProcessResult(process.ExitCode, Snapshot(stdout), Snapshot(stderr));
+    }
+
+    private static void KillTree(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException)
+        {
+            // Already exited.
+        }
+        catch (Win32Exception)
+        {
+            // Not allowed, e.g. an elevated child: still report the timeout or cancellation, not this.
+        }
+        catch (AggregateException)
+        {
+            // Part of the tree could not be stopped; same.
+        }
+        catch (NotSupportedException)
+        {
+            // Same.
+        }
+    }
+
+    private static Encoding GetConsoleEncoding()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        }
+
+        // A program started with no window gets a new console in the OEM code page. .NET would otherwise use
+        // this app's console code page, which a windowed app doesn't have, and fall back to UTF-8, so
+        // "Geräte" from pnputil or cmd came back garbled.
+        try
+        {
+            var codePage = (int)NativeMethods.GetOEMCP();
+            return CodePagesEncodingProvider.Instance.GetEncoding(codePage) ?? Encoding.GetEncoding(codePage);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or EntryPointNotFoundException or DllNotFoundException)
+        {
+            return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        }
     }
 
     private static async Task PumpAsync(StreamReader reader, StringBuilder sink, CancellationToken ct)
@@ -126,5 +182,12 @@ public sealed class ProcessRunner : IProcessRunner
         {
             return sink.ToString();
         }
+    }
+
+    private static class NativeMethods
+    {
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static extern uint GetOEMCP();
     }
 }
