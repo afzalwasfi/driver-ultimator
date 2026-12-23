@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<ImagePal>
+  <Version>3</Version>
+  <HPReference>Yes</HPReference>
+  <FromCapture>0</FromCapture>
+  <DateCreated>20220927</DateCreated>
+  <DateLastModified>20261212</DateLastModified>
+  <SystemInfo>
+    <System>
+      <ComputerName></ComputerName>
+      <ProductName>HP EliteBook 850 G5 Notebook PC, HP ZBook 15u G5 Mobile Workstation, HP ZBook 14u G5 Mobile Workstation, HP EliteBook 840 G5 Notebook PC, HP EliteBook 846 G5 Notebook PC</ProductName>
+      <SystemID>83B2</SystemID>
+      <SystemFamily>103C_5336AN</SystemFamily>
+      <SKUNumber></SKUNumber>
+      <BiosVersion2>Q78 Ver. 01.31.00</BiosVersion2>
+      <BiosVersion>1F.00</BiosVersion>
+      <BiosDate>03/10/2025</BiosDate>
+      <TotalMemory></TotalMemory>
+      <OSDescription>Microsoft Windows 10 Pro</OSDescription>
+      <OSVersion>10.0.19045</OSVersion>
+      <OSBuildNumber>19045</OSBuildNumber>
+      <DisplayVersion>22H2</DisplayVersion>
+      <OSArchitecture>64-bit</OSArchitecture>
+      <ServicePack></ServicePack>
+      <EditionId>Professional</EditionId>
+      <ReleaseId>2009</ReleaseId>
+      <UserUILanguage>1033</UserUILanguage>
+      <Solutions>
+        <UpdateInfo IdRef="sp157750" BiosDate="03/10/2025" />
+      </Solutions>
+    </System>
+  </SystemInfo>
+  <Devices>
+    <Device>
+      <ClassGuid>745A17A0-74D3-11D0-B6FE-00A0C90F57DA</ClassGuid>
+      <ClassName>HIDClass</ClassName>
+      <ClassDesc>Human Interface Devices</ClassDesc>
+      <FriendlyName>HP Wireless Button Driver</FriendlyName>
+      <DeviceId>ACPI\HPQ6001</DeviceId>
+      <HardwareId />
+      <Manufacturer />
+      <DriverProvider>HP Inc.</DriverProvider>
+      <DriverDate>06/14/2022</DriverDate>
+      <DriverVersion>2.1.17.45138</DriverVersion>
+      <Solutions>
+        <UpdateInfo IdRef="sp142678" />
+      </Solutions>
+    </Device>
+    <Device>
+      <ClassGuid>4D36E96C-E325-11CE-BFC1-08002BE10318</ClassGuid>
+      <ClassName>MEDIA</ClassName>
+      <ClassDesc>Sound, video and game controllers</ClassDesc>
+      <FriendlyName>High Definition Audio Device</FriendlyName>
+      <DeviceId>HDAUDIO\FUNC_01&amp;VEN_14F1&amp;DEV_2008&amp;SUBSYS_103C836E</DeviceId>
+      <HardwareId />
+      <Manufacturer>Conexant</Manufacturer>
+      <DriverProvider>Conexant</DriverProvider>
+      <DriverDate>11/18/2021</DriverDate>
+      <DriverVersion>8.65.320.20</DriverVersion>
+      <Solutions>
+        <UpdateInfo IdRef="sp140283" />
+      </Solutions>
+    </Device>
+    <Device>
+      <ClassGuid>4D36E96F-E325-11CE-BFC1-08002BE10318</ClassGuid>
+      <ClassName>Mouse</ClassName>
+      <ClassDesc>Mice and other pointing devices</ClassDesc>
+      <FriendlyName>Synaptics HID ClickPad</FriendlyName>
+      <DeviceId>HID\SYNA3062&amp;Col01</DeviceId>
+      <HardwareId />
+      <Manufacturer />
+      <DriverProvider>Synaptics</DriverProvider>
+      <DriverDate>08/15/2018</DriverDate>
+      <DriverVersion>19.5.9.23</DriverVersion>
+      <SignedFor>_v100_X64_RS4</SignedFor>
+      <Solutions>
+        <UpdateInfo IdRef="sp91849" />
+      </Solutions>
+    </Device>
+    <Device>
+      <ClassGuid>4D36E96C-E325-11CE-BFC1-08002BE10318</ClassGuid>
+      <ClassName>MEDIA</ClassName>
+      <ClassDesc>Sound, video and game controllers</ClassDesc>
+      <FriendlyName>Conexant ISST Audio</FriendlyName>
+      <DeviceId>INTELAUDIO\FUNC_01&amp;VEN_14F1&amp;DEV_2008&amp;SUBSYS_103C8377</DeviceId>
+      <HardwareId />
+      <Manufacturer>Conexant</Manufacturer>
+      <DriverProvider>Conexant</DriverProvider>
+      <DriverDate>11/18/2021</DriverDate>
+      <DriverVersion>9.0.278.150</DriverVersion>
+      <Solutions>
+        <UpdateInfo IdRef="sp140283" />
+      </Solutions>
+    </Device>
+    <Device>
+      <ClassGuid>4D36E972-E325-11CE-BFC1-08002BE10318</ClassGuid>
+      <ClassName>Net</ClassName>
+      <ClassDesc>Network adapters</ClassDesc>
+      <FriendlyName>Intel(R) Dual Band Wireless-AC 8265</FriendlyName>
+      <DeviceId>PCI\VEN_8086&amp;DEV_24FD&amp;SUBSYS_00108086</DeviceId>
+      <HardwareId />
+      <Manufacturer>Intel Corporation</Manufacturer>
+      <DriverProvider>Intel</DriverProvider>
+      <DriverDate>07/24/2022</DriverDate>
+      <DriverVersion>20.70.32.1</DriverVersion>
+      <Solutions>
+        <UpdateInfo IdRef="sp145593" />
+      </Solutions>
+    </Device>
+    <Device>
+      <ClassGuid>4D36E968-E325-11CE-BFC1-08002BE10318</ClassGuid>
+      <ClassName>Display</ClassName>
+      <ClassDesc>Display adapters</ClassDesc>
+      <FriendlyName>Intel(R) UHD Graphics 620</FriendlyName>
+      <DeviceId>PCI\VEN_8086&amp;DEV_5917&amp;SUBSYS_824B103C</DeviceId>
+      <HardwareId />
+      <Manufacturer>Intel Corporation</Manufacturer>
+      <DriverProvider>Intel Corporation</DriverProvider>
+      <DriverDate>08/13/2024</DriverDate>
+      <DriverVersion>31.0.101.2130</DriverVersion>
+      <Solutions>
+        <UpdateInfo IdRef="sp155151" />
+      </Solutions>
+    </Device>
+    <Device>
+      <ClassGuid>4D36E978-E325-11CE-BFC1-08002BE10318</ClassGuid>
+      <ClassName>Ports</ClassName>
+      <ClassDesc />
+      <FriendlyName>Intel(R) Active Management Technology - SOL</FriendlyName>
+      <DeviceId>PCI\VEN_8086&amp;DEV_9D3D&amp;CC_0700</DeviceId>
+      <HardwareId />
+      <Manufacturer>Intel Corporation</Manufacturer>
+      <DriverProvider>Intel</DriverProvider>
+      <DriverDate>04/18/2023</DriverDate>
+      <DriverVersion>2316.5.0.0</DriverVersion>
+      <Solutions>
+        <UpdateInfo IdRef="sp151198" />
+      </Solutions>
+    </Device>
+  </Devices>
+  <Solutions>
+    <UpdateInfo Supersedes="sp156827" ColId="COL83682" ItemId="ob-347021-1">
+      <Id>sp157750</Id>
+      <Name>HP Firmware Pack (Q78)</Name>
+      <Category>BIOS</Category>
+      <Version>01.31.00</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Critical</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>false</DPBCompliant>
+      <SilentInstall>"HpFirmwareUpdRec.exe" -r -b -s</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp157501-158000/sp157750.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp157501-158000/sp157750.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp157501-158000/sp157750.cva</CvaUrl>
+      <MD5>D35045DA01AFC394E20FEB7DECE70092</MD5>
+      <SHA256>FA19E12ECB64CB512AF212BAC99B8EF410E9213A9EFFDAF457A8157585B8BBAE</SHA256>
+      <Size>17787424</Size>
+      <DateReleased>2025-04-30</DateReleased>
+      <SupportedOS>W11, WT64</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp147252" ColId="COL102209" ItemId="ob-339882-1">
+      <Id>sp155151</Id>
+      <Name>Intel Video Driver and Control Panel</Name>
+      <Category>Driver - Graphics</Category>
+      <Version>31.0.101.2130</Version>
+      <Vendor>Intel</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>HPUP.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp155001-155500/sp155151.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp155001-155500/sp155151.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp155001-155500/sp155151.cva</CvaUrl>
+      <MD5>3BE379A4208559CFA3B7A927CBE699ED</MD5>
+      <SHA256>BCD8788FB01247044A6C0DBCB11E81B09BE0A7499867EA903EA0D3DB7CD0C06A</SHA256>
+      <Size>469045424</Size>
+      <DateReleased>2024-11-12</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, W11_23H2, WT64_1607, WT64_1703, WT64_1709, WT64_1803, WT64_1809, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2</SupportedOS>
+      <ContentTypes>Uwp</ContentTypes>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp147819" ColId="COL117710" ItemId="ob-326749-1">
+      <Id>sp151198</Id>
+      <Name>Intel Management Engine Driver</Name>
+      <Category>Driver - Chipset</Category>
+      <Version>2351.5.48.0</Version>
+      <Vendor>Intel</Vendor>
+      <ReleaseType>Recommended</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>HPUP.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp151001-151500/sp151198.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp151001-151500/sp151198.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp151001-151500/sp151198.cva</CvaUrl>
+      <MD5>b5e2f584cfd34bf981803861efade3a3</MD5>
+      <SHA256>FB6C1475846A069270311C112704F7F4608909CAA4B1ACDEE9FE23039CC8DB32</SHA256>
+      <Size>294797888</Size>
+      <DateReleased>2024-02-01</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, W11_23H2, WT64_1709, WT64_1803, WT64_1809, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo ColId="COL121078" ItemId="ob-321401-1">
+      <Id>sp145593</Id>
+      <Name>Intel WLAN Driver</Name>
+      <Category>Driver - Network</Category>
+      <Version>22.200.2.1</Version>
+      <Vendor>Intel</Vendor>
+      <ReleaseType>Recommended</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>InstallCmdWrapper.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp145501-146000/sp145593.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp145501-146000/sp145593.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp145501-146000/sp145593.cva</CvaUrl>
+      <MD5>4f97074f5edf1e7964326790b3763f3a</MD5>
+      <SHA256>F2104D2EF072BE498737E2DBC9D8E7710C165FE97CC1BB12C2D2E5C8A1F5A83B</SHA256>
+      <Size>14013032</Size>
+      <DateReleased>2023-03-28</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2, WTIOT64_1809, WTIOT64_21H2</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo ColId="COL45681" ItemId="ob-299249-1">
+      <Id>sp142678</Id>
+      <Name>HP Wireless Button Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>2.1.17.45138</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>"InstallCmdWrapper.exe"</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp142501-143000/sp142678.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp142501-143000/sp142678.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp142501-143000/sp142678.cva</CvaUrl>
+      <MD5>408fd6a72f5e6ac8ea1d85703a0d8490</MD5>
+      <SHA256>81D4FADF0428002779C8ABE2E0A65839862A8B99DB3D20FEBBDE166EEAF7A960</SHA256>
+      <Size>440656</Size>
+      <DateReleased>2022-09-29</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, W11_23H2, W11_24H2, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2, WTIOT64_1809</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo ColId="COL115489" ItemId="ob-302084-1">
+      <Id>sp140283</Id>
+      <Name>Conexant HD Audio Driver - Kaby Lake</Name>
+      <Category>Driver - Audio</Category>
+      <Version>8.65.320.20</Version>
+      <Vendor>Conexant</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>"Setup.exe" -s -l:C:\CNXTHDASup.log -RCSF</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp140001-140500/sp140283.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp140001-140500/sp140283.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp140001-140500/sp140283.cva</CvaUrl>
+      <MD5>ffc11797da872e1ca5627ad297535ac6</MD5>
+      <SHA256>9E55ABCC510BBAEBBC1E12F2975F20075D2EDBFB3945D1BE8692AAED5E1BAAF7</SHA256>
+      <Size>642004720</Size>
+      <DateReleased>2022-05-12</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, WT64_1809, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2, WTIOT64_1809</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp88383" ColId="COL84001" ItemId="ob-218538-2">
+      <Id>sp91849</Id>
+      <Name>HP Pointing Device Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>18.0.20.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Critical</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>Setup.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp91501-92000/sp91849.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp91501-92000/sp91849.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp91501-92000/sp91849.cva</CvaUrl>
+      <MD5>aa3698472d1cadca5a7498ea448b09b7</MD5>
+      <SHA256>FFA76D080FF75010DFF9B9E599D615A3FB0AE515D9186EE23DCFCEB8450F9D60</SHA256>
+      <Size>16811584</Size>
+      <DateReleased>2018-09-07</DateReleased>
+      <SupportedOS>WT64, WTIOT64</SupportedOS>
+    </UpdateInfo>
+  </Solutions>
+</ImagePal>
