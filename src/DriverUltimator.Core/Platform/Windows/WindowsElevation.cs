@@ -30,7 +30,7 @@ public sealed class WindowsElevation(IAppLog log) : IElevation
             return false;
         }
 
-        var (fileName, commandLine) = RelaunchCommand.Build(processPath, Assembly.GetEntryAssembly()?.Location, arguments);
+        var (fileName, commandLine) = RelaunchCommand.Build(processPath, EntryAssemblyPath(), arguments);
         var start = new ProcessStartInfo(fileName)
         {
             UseShellExecute = true,
@@ -55,6 +55,22 @@ public sealed class WindowsElevation(IAppLog log) : IElevation
             log.Error("Could not restart as administrator. Right-click Driver Ultimator and choose 'Run as administrator'.", ex);
             return false;
         }
+    }
+
+    /// <summary>
+    /// The app's .dll when it runs under the "dotnet" host during development; null in a published
+    /// single-file app, where Assembly.Location is empty and the exe itself is relaunched.
+    /// </summary>
+    private static string? EntryAssemblyPath()
+    {
+        var name = Assembly.GetEntryAssembly()?.GetName().Name;
+        if (name is null)
+        {
+            return null;
+        }
+
+        var dll = Path.Combine(AppContext.BaseDirectory, name + ".dll");
+        return File.Exists(dll) ? dll : null;
     }
 
     /// <summary>True when this process has an elevated administrator token.</summary>

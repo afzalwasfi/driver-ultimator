@@ -8,6 +8,7 @@ using DriverUltimator.App.Controls;
 using DriverUltimator.App.Services;
 using DriverUltimator.App.Settings;
 using DriverUltimator.Core.Abstractions;
+using DriverUltimator.Core.Engine;
 using DriverUltimator.Core.Infrastructure;
 using DriverUltimator.Core.Models;
 using DriverUltimator.Core.Platform;
@@ -776,9 +777,16 @@ public sealed partial class MainViewModel : ObservableObject
         var stopped = false;
         try
         {
-            // One driver per call, so "Stop after this driver" never interrupts an installer.
-            // The token is checked only between drivers; the running one always finishes.
-            foreach (var offer in rows.Select(r => r.Offer!))
+            // One package per call, so "Stop after this driver" never interrupts an installer.
+            // A package that covers several devices (e.g. a chipset utility) is passed as one
+            // batch, so it downloads and installs once and every covered row gets the result.
+            // The token is checked only between packages; the running one always finishes.
+            var packages = rows
+                .Select(r => r.Offer!)
+                .GroupBy(InstallCoordinator.PackageKey, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.ToList())
+                .ToList();
+            foreach (var package in packages)
             {
                 if (cts.IsCancellationRequested)
                 {
@@ -787,9 +795,9 @@ public sealed partial class MainViewModel : ObservableObject
                     break;
                 }
 
-                var withRestorePoint = restorePointPending && offer.Install.Method != InstallMethod.OpenUrl;
+                var withRestorePoint = restorePointPending && package[0].Install.Method != InstallMethod.OpenUrl;
                 restorePointPending &= !withRestorePoint;
-                await Task.Run(() => coordinator.InstallAsync([offer], withRestorePoint, progress, status, CancellationToken.None));
+                await Task.Run(() => coordinator.InstallAsync(package, withRestorePoint, progress, status, CancellationToken.None));
             }
         }
         catch (Exception ex)

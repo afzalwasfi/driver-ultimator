@@ -104,7 +104,7 @@ public sealed class InstallCoordinator(
     }
 
     /// <summary>Identifies the package an offer installs, so shared packages run only once.</summary>
-    internal static string PackageKey(DriverOffer offer) =>
+    public static string PackageKey(DriverOffer offer) =>
         offer.Download?.Url.AbsoluteUri
         ?? (offer.Install.Command.Count > 0 ? string.Join(' ', offer.Install.Command) : null)
         ?? offer.Install.Url?.AbsoluteUri
