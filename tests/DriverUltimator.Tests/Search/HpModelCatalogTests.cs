@@ -132,7 +132,7 @@ public class HpModelCatalogTests
 
         var offers = await catalog.GetDriversAsync(model, windows10, new ListProgress(status), Ct);
 
-        Assert.Equal(11, offers.Count);
+        Assert.Equal(10, offers.Count);
         Assert.Contains(http.Requests, r => r.RequestUri!.AbsoluteUri == Reference83b2Url);
         Assert.Contains("Downloading the HP catalog for HP EliteBook 840 G5 Notebook PC", status);
         Assert.All(offers, o =>
@@ -162,6 +162,30 @@ public class HpModelCatalogTests
     }
 
     [Fact]
+    public async Task A_listing_and_the_platform_list_are_read_again_once_older_than_the_cache_limit()
+    {
+        using var dir = new TempDir();
+        var clock = new ManualClock(DateTimeOffset.UtcNow);
+        var handler = new FakeHttpHandler()
+            .Add(PlatformListUrl, PlatformList)
+            .Add(Reference83b2Url, Reference83b2);
+        var catalog = new HpModelCatalog(new HttpClient(handler), new FakeProcessRunner(), NullAppLog.Instance, dir.Path, clock);
+        var model = (await catalog.FindModelsAsync("EliteBook 840 G5", 1, Ct))[0];
+        var windows10 = (await catalog.GetOsOptionsAsync(model, Ct)).Single(o => o.Id == "10.0.22H2");
+
+        var first = await catalog.GetDriversAsync(model, windows10, null, Ct);
+        clock.Advance(TimeSpan.FromHours(23));
+        Assert.Same(first, await catalog.GetDriversAsync(model, windows10, null, Ct));
+        clock.Advance(TimeSpan.FromHours(2));
+        var again = await catalog.GetDriversAsync(model, windows10, null, Ct);
+
+        Assert.NotSame(first, again);
+        Assert.Equal(first.Count, again.Count);
+        Assert.Equal(2, handler.Requests.Count(r => r.RequestUri!.AbsoluteUri == Reference83b2Url));
+        Assert.Equal(2, handler.Requests.Count(r => r.RequestUri!.AbsoluteUri == PlatformListUrl));
+    }
+
+    [Fact]
     public async Task Unknown_os_or_another_catalogs_model_is_refused()
     {
         using var dir = new TempDir();
@@ -177,6 +201,15 @@ public class HpModelCatalogTests
     private sealed class ListProgress(List<string> lines) : IProgress<string>
     {
         public void Report(string value) => lines.Add(value);
+    }
+
+    private sealed class ManualClock(DateTimeOffset start) : TimeProvider
+    {
+        private DateTimeOffset _now = start;
+
+        public void Advance(TimeSpan by) => _now += by;
+
+        public override DateTimeOffset GetUtcNow() => _now;
     }
 }
 
@@ -195,11 +228,30 @@ public class HpReferenceCatalogAllOffersTests
     [Fact]
     public void Live_softpaqs_sharing_a_name_are_kept_as_separate_packages()
     {
+        // Four live "HP Pointing Device Driver" SoftPaqs; sp88383 is left out because live sp91849 supersedes it.
         var pointing = Offers.Where(o => o.Title == "HP Pointing Device Driver").ToList();
 
-        Assert.Equal(4, pointing.Count);
-        Assert.Equal(4, pointing.Select(o => o.Download!.Url).Distinct().Count());
+        Assert.Equal(3, pointing.Count);
+        Assert.Equal(3, pointing.Select(o => o.Download!.Url).Distinct().Count());
+        Assert.DoesNotContain(pointing, o => o.Download!.FileName == "sp88383.exe");
         Assert.Equal(2, Offers.Count(o => o.Title == "Intel Solid State Drive (SSD) Firmware Update"));
+    }
+
+    [Fact]
+    public void Softpaqs_replaced_by_a_live_softpaq_are_left_out_unless_they_alone_serve_some_hardware()
+    {
+        // Real 83B2 Windows 10 22H2 chains, the bracketed SoftPaqs being in Solutions-Superseded:
+        // sp86721 > (sp90264) > sp88383 > sp91849 > (sp94796) > sp113523, and sp95765 > (sp99536) > (sp105587) > sp153178.
+        // sp91849 is still the SoftPaq HP lists for the older Synaptics touchpads (ACPI\SYN3069).
+        var catalog = HpReferenceCatalog.Parse(XDocument.Parse(Fixture.Read("search", "hp-ref-83b2-10.0.22h2-supersedence.xml")));
+
+        var offers = catalog.AllOffers("hp", "HP official catalog");
+
+        Assert.Equal(["sp86721", "sp88383", "sp95765"], catalog.Retired.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["sp113523.exe", "sp91849.exe"],
+            offers.Where(o => o.Title == "HP Pointing Device Driver").Select(o => o.Download!.FileName));
+        Assert.Equal("sp153178.exe", offers.Single(o => o.Title == "HP Universal Camera Driver").Download!.FileName);
     }
 
     [Fact]
@@ -234,6 +286,20 @@ public class HpReferenceCatalogAllOffersTests
         Assert.Equal("\"HpFirmwareUpdRec.exe\" -r -b -s", bios.Install.Arguments);
         Assert.All(Offers.Where(o => o.Category == "Firmware"), o => Assert.True(o.IsFirmware));
         Assert.False(Offers.Single(o => o.Title == "Intel WLAN Driver").IsFirmware);
+    }
+
+    [Fact]
+    public void Tpm_firmware_filed_as_security_software_is_firmware()
+    {
+        // 83B2 Windows 10 22H2 lists "HP TPM Firmware (IFX)" under "Software - Security"; Find preselects every
+        // offer that is not firmware.
+        var offers = HpReferenceCatalog.Parse(XDocument.Parse(Fixture.Read("search", "hp-ref-83b2-10.0.22h2-supersedence.xml")))
+            .AllOffers("hp", "HP official catalog");
+
+        var tpm = offers.Single(o => o.Title == "HP TPM Firmware (IFX)");
+        Assert.Equal("Software - Security", tpm.Category);
+        Assert.True(tpm.IsFirmware);
+        Assert.All(offers.Where(o => o.Title != tpm.Title), o => Assert.False(o.IsFirmware));
     }
 
     [Fact]
