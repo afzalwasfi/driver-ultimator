@@ -39,6 +39,39 @@ public class InstallOrderTests
         Assert.Equal(InstallOrder.Firmware, InstallOrder.Rank(Offer("Intel Chipset firmware", "Firmware", firmware: true)));
     }
 
+    [Theory]
+    [InlineData("Intel Management Engine Firmware - 10/11", "Chipset", InstallOrder.Firmware)]
+    [InlineData("ThinkPad Pro Docking Station USB Hub FW Utility (Windows 10 Version 1709 or Later) - 10 [64]", "Docking", InstallOrder.Firmware)]
+    [InlineData("BIOS Update Utility - 10/11", "Chipset", InstallOrder.Bios)]
+    [InlineData("ThinkPad T480 Update", "BIOS/UEFI", InstallOrder.Bios)]
+    [InlineData("HP BIOS and System Firmware (Q78)", "BIOS", InstallOrder.Bios)]
+    public void Firmware_the_source_did_not_flag_still_goes_last(string title, string category, int expected)
+    {
+        var offer = Offer(title, category);
+
+        Assert.True(InstallOrder.LooksLikeFirmware(offer));
+        Assert.Equal(expected, InstallOrder.Rank(offer));
+    }
+
+    [Theory]
+    [InlineData("Intel Management Engine Interface", "Chipset")]
+    [InlineData("Realtek Audio Driver - 10 (1809 or Later)/11 (21H2 or Later)", "Audio")]
+    [InlineData("Intel Software Guard Extensions Device and Software", "Security")]
+    [InlineData("Intel Wireless Bluetooth Driver", "Bluetooth")]
+    [InlineData("Symbiose Fw driver", "Other")]
+    public void Drivers_are_not_mistaken_for_firmware(string title, string category) =>
+        Assert.False(InstallOrder.LooksLikeFirmware(Offer(title, category)));
+
+    [Fact]
+    public void Bios_goes_after_other_firmware()
+    {
+        var bios = Offer("System BIOS Update", "BIOS", firmware: true);
+        var dock = Offer("Dock Firmware", "Firmware", firmware: true);
+        var chipset = Offer("Intel Chipset Installation Utility", "Chipset");
+
+        Assert.Equal([chipset, dock, bios], InstallOrder.Sort([bios, dock, chipset]));
+    }
+
     [Fact]
     public void Sort_puts_chipset_first_and_network_last_and_is_stable()
     {

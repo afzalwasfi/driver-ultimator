@@ -19,25 +19,37 @@ public sealed class WindowsDriverInstaller : IDriverInstaller
     /// <summary>Longest an install may run, across all of its steps.</summary>
     public static readonly TimeSpan InstallTimeout = TimeSpan.FromMinutes(45);
 
+    /// <summary>
+    /// How long to wait before running an installer again after it exited with 1618 (ERROR_INSTALL_ALREADY_RUNNING):
+    /// Windows Installer was busy, often still finishing the previous driver's packages or a Windows Update, and
+    /// nothing was changed. Configuration Manager retries this code the same way.
+    /// </summary>
+    public static readonly TimeSpan BusyRetryDelay = TimeSpan.FromMinutes(1);
+
+    /// <summary>Retries after 1618 before giving up.</summary>
+    public const int MaxBusyRetries = 5;
+
     private const int MaxLoggedOutput = 4000;
 
     private readonly IProcessRunner _runner;
     private readonly IAppLog _log;
     private readonly Func<Uri, bool> _openUrl;
     private readonly string _systemDirectory;
+    private readonly Func<TimeSpan, CancellationToken, Task> _delay;
 
     public WindowsDriverInstaller(IProcessRunner runner, IAppLog log)
         : this(runner, log, OpenInBrowser, SystemDirectory())
     {
     }
 
-    /// <summary>For tests: a fake browser launcher and system folder.</summary>
-    internal WindowsDriverInstaller(IProcessRunner runner, IAppLog log, Func<Uri, bool> openUrl, string systemDirectory)
+    /// <summary>For tests: a fake browser launcher, system folder and wait.</summary>
+    internal WindowsDriverInstaller(IProcessRunner runner, IAppLog log, Func<Uri, bool> openUrl, string systemDirectory, Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
         _runner = runner;
         _log = log;
         _openUrl = openUrl;
         _systemDirectory = systemDirectory;
+        _delay = delay ?? Task.Delay;
     }
 
     public async Task<InstallResult> InstallAsync(DriverOffer offer, string? downloadedFile, string workDirectory, IProgress<InstallProgress>? progress, CancellationToken ct)
@@ -92,20 +104,20 @@ public sealed class WindowsDriverInstaller : IDriverInstaller
     private async Task<InstallResult> SilentExeAsync(Run run, string file)
     {
         var args = CommandLine.Split(run.Offer.Install.Arguments, firstIsProgram: false);
-        var exit = await run.ExecAsync(file, args, Path.GetDirectoryName(file), "Running the installer").ConfigureAwait(false);
+        var exit = await run.ExecInstallerAsync(() => run.ExecAsync(file, args, Path.GetDirectoryName(file), "Running the installer"), "Running the installer").ConfigureAwait(false);
         return FromExitCode(run.Offer, exit, InstallExitCodes.Map(exit, run.Offer.Install.SuccessExitCodes, run.Offer.Install.RebootExitCodes));
     }
 
     private async Task<InstallResult> NvidiaAsync(Run run, string file)
     {
         var args = InstallCommands.NvidiaArguments(run.Offer.Install.Arguments);
-        var exit = await run.ExecAsync(file, args, Path.GetDirectoryName(file), "Running the NVIDIA installer").ConfigureAwait(false);
-        return FromExitCode(run.Offer, exit, InstallExitCodes.Map(exit, run.Offer.Install.SuccessExitCodes, run.Offer.Install.RebootExitCodes));
+        var exit = await run.ExecInstallerAsync(() => run.ExecAsync(file, args, Path.GetDirectoryName(file), "Running the NVIDIA installer"), "Running the NVIDIA installer").ConfigureAwait(false);
+        return FromExitCode(run.Offer, exit, InstallExitCodes.MapNvidia(exit, run.Offer.Install));
     }
 
     private async Task<InstallResult> DellAsync(Run run, string file, string workDirectory)
     {
-        var exit = await run.ExecAsync(file, InstallCommands.DellArguments(workDirectory), Path.GetDirectoryName(file), "Running the Dell update").ConfigureAwait(false);
+        var exit = await run.ExecInstallerAsync(() => run.ExecAsync(file, InstallCommands.DellArguments(workDirectory), Path.GetDirectoryName(file), "Running the Dell update"), "Running the Dell update").ConfigureAwait(false);
         var stage = InstallExitCodes.MapDell(exit, run.Offer.Install);
         var hint = stage == InstallStage.Failed ? $"Dell's log is at {Path.Combine(workDirectory, "dell.log")}." : null;
         return FromExitCode(run.Offer, exit, stage, hint);
@@ -132,7 +144,7 @@ public sealed class WindowsDriverInstaller : IDriverInstaller
             return Fail(run.Offer, null, $"The SoftPaq's install program \"{program}\" was not found after unpacking it to {extractDir}. Install it manually from that folder.");
         }
 
-        var exit = await run.ExecBatchAsync(silentInstall, extractDir, workDirectory, "Running the HP installer").ConfigureAwait(false);
+        var exit = await run.ExecInstallerAsync(() => run.ExecBatchAsync(silentInstall, extractDir, workDirectory, "Running the HP installer"), "Running the HP installer").ConfigureAwait(false);
         return FromExitCode(run.Offer, exit, InstallExitCodes.Map(exit, run.Offer.Install.SuccessExitCodes, run.Offer.Install.RebootExitCodes));
     }
 
@@ -165,7 +177,7 @@ public sealed class WindowsDriverInstaller : IDriverInstaller
         }
 
         var commandLine = InstallCommands.ExpandLenovoCommandLine(install.Arguments, packagePath, windowsDir);
-        var exit = await run.ExecBatchAsync(commandLine, packagePath, workDirectory, "Running the Lenovo installer").ConfigureAwait(false);
+        var exit = await run.ExecInstallerAsync(() => run.ExecBatchAsync(commandLine, packagePath, workDirectory, "Running the Lenovo installer"), "Running the Lenovo installer").ConfigureAwait(false);
         return FromExitCode(run.Offer, exit, InstallExitCodes.Map(exit, install.SuccessExitCodes, install.RebootExitCodes));
     }
 
@@ -278,6 +290,31 @@ public sealed class WindowsDriverInstaller : IDriverInstaller
         private int _scripts;
 
         public DriverOffer Offer => offer;
+
+        /// <summary>
+        /// Runs an installer, and runs it again (up to <see cref="MaxBusyRetries"/> times, within the time budget) while
+        /// it exits with 1618 because another installation is in progress.
+        /// </summary>
+        public async Task<int> ExecInstallerAsync(Func<Task<int>> exec, string step)
+        {
+            var exit = await exec().ConfigureAwait(false);
+            var listed = offer.Install.SuccessExitCodes.Contains(InstallExitCodes.InstallAlreadyRunning)
+                || offer.Install.RebootExitCodes.Contains(InstallExitCodes.InstallAlreadyRunning);
+            for (var retry = 1; !listed && exit == InstallExitCodes.InstallAlreadyRunning && retry <= MaxBusyRetries; retry++)
+            {
+                if (InstallTimeout - _elapsed.Elapsed <= BusyRetryDelay)
+                {
+                    break;
+                }
+
+                owner._log.Info($"{step}: another installation is in progress (exit code 1618); trying again in {BusyRetryDelay.TotalSeconds:0} seconds ({retry.ToString(CultureInfo.InvariantCulture)} of {MaxBusyRetries.ToString(CultureInfo.InvariantCulture)}).");
+                progress?.Report(new InstallProgress(offer, InstallStage.Installing, null, "Waiting for another installation to finish"));
+                await owner._delay(BusyRetryDelay, ct).ConfigureAwait(false);
+                exit = await exec().ConfigureAwait(false);
+            }
+
+            return exit;
+        }
 
         public async Task<int> ExecAsync(string fileName, IReadOnlyList<string> arguments, string? workingDirectory, string step)
         {
