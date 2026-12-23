@@ -66,8 +66,9 @@ internal static class HpPlatformList
     /// <summary>
     /// Picks the release to use: the same Windows generation (11 when the build is 22000 or later) whose
     /// display version equals <paramref name="displayVersion"/>; otherwise the closest release whose build is
-    /// at or below <paramref name="build"/>. A Windows 11 machine whose platform has no Windows 11 catalog
-    /// falls back to the newest Windows 10 one. Returns null when nothing fits.
+    /// at or below <paramref name="build"/>; otherwise the oldest newer release on the same code base (see
+    /// <see cref="CodeBase"/>). A Windows 11 machine whose platform has no Windows 11 catalog falls back to the
+    /// newest Windows 10 one. Returns null when nothing fits.
     /// </summary>
     public static HpOsRelease? Select(IReadOnlyList<HpOsRelease> releases, int build, string? displayVersion)
     {
@@ -90,8 +91,23 @@ internal static class HpPlatformList
             }
         }
 
-        return family.Where(r => r.Build <= build).OrderByDescending(r => r.Build).FirstOrDefault();
+        return family.Where(r => r.Build <= build).OrderByDescending(r => r.Build).FirstOrDefault()
+            ?? family.Where(r => r.Build > build && CodeBase(r.Build) == CodeBase(build)).OrderBy(r => r.Build).FirstOrDefault();
     }
+
+    /// <summary>
+    /// The first build of the code base <paramref name="build"/> belongs to. Windows 10 2004 to 22H2
+    /// (19041-19045), Windows 11 22H2 and 23H2 (22621, 22631) and 24H2 and 25H2 (26100, 26200) are
+    /// enablement packages on one code base each, so a catalog for one fits the others. HP lists only 22H2 for
+    /// 56 of its platforms' Windows 10 releases, which left 21H2 machines (LTSC 2021 among them) with nothing.
+    /// </summary>
+    internal static int CodeBase(int build) => build switch
+    {
+        >= 19041 and <= 19045 => 19041,
+        >= 22621 and <= 22631 => 22621,
+        >= 26100 and <= 26200 => 26100,
+        _ => build,
+    };
 
     /// <summary>
     /// Reference catalog address. Verified against HP's server: everything must be lower case

@@ -49,6 +49,39 @@ public class HpPlatformListTests
     [Fact]
     public void Unknown_platform_has_no_releases() =>
         Assert.Empty(HpPlatformList.ReleasesFor(PlatformList, "FFFF"));
+
+    [Theory]
+    [InlineData(19044, "21H2")]
+    [InlineData(19042, "20H2")]
+    [InlineData(19041, "2004")]
+    public void A_windows_10_build_older_than_the_only_listed_one_uses_it_when_they_share_a_code_base(int build, string display)
+    {
+        // Real entry: 8b24 (HP Z6 G5 A) lists Windows 10 22H2 only. 2004 to 22H2 are enablement packages on one
+        // code base, so a 21H2 machine (including LTSC 2021) can use the 22H2 catalog.
+        var servicing = XDocument.Parse(Fixture.Read("windows", "hp-platformlist-servicing-excerpt.xml"));
+
+        var release = HpPlatformList.Select(HpPlatformList.ReleasesFor(servicing, "8B24"), build, display);
+
+        Assert.Equal("https://hpia.hpcloud.hp.com/ref/8b24/8b24_64_10.0.22h2.cab", HpPlatformList.ReferenceUrl("8B24", release!).AbsoluteUri);
+    }
+
+    [Fact]
+    public void A_build_on_an_older_code_base_than_any_listed_release_still_finds_nothing()
+    {
+        // 8d1d lists Windows 11 24H2 and later only; 23H2 is on the older 22621 code base.
+        var servicing = XDocument.Parse(Fixture.Read("windows", "hp-platformlist-servicing-excerpt.xml"));
+
+        Assert.Null(HpPlatformList.Select(HpPlatformList.ReleasesFor(servicing, "8d1d"), 22631, "23H2"));
+        Assert.Null(HpPlatformList.Select(HpPlatformList.ReleasesFor(servicing, "8b24"), 18363, "1909"));
+    }
+
+    [Fact]
+    public void Windows_11_24H2_uses_a_25H2_catalog_when_that_is_the_oldest_listed()
+    {
+        HpOsRelease[] releases = [new(true, "25H2", "25H2", 26200), new(true, "26H2", "26H2", 26300)];
+
+        Assert.Equal("25H2", HpPlatformList.Select(releases, 26100, "24H2")?.ReleaseFileName);
+    }
 }
 
 public class HpReferenceCatalogTests

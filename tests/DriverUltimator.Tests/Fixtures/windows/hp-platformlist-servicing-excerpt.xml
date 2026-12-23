@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ImagePal>
+  <Platform DateAdded="20261216" DateLastModified="20261216">
+    <ProductName DPBCompliant="true" Id="2101669440" UDPCompliant="false">HP Z6 G5 A Workstation Desktop PC</ProductName>
+    <OS Id="4308" DateAdded="20261216" DateLastModifiedFromXML="20261215">
+      <OSVersion>10.0</OSVersion>
+      <OSArchitecture>64</OSArchitecture>
+      <OSReleaseIdDisplay>22H2</OSReleaseIdDisplay>
+      <OSReleaseIdFilename>22H2</OSReleaseIdFilename>
+      <OSBuildId>19045</OSBuildId>
+      <OSDescription>Microsoft Windows 10</OSDescription>
+      <OSReleaseId>2009</OSReleaseId>
+      <IsWindows11>false</IsWindows11>
+    </OS>
+    <OS Id="4306" DateAdded="20261216" DateLastModifiedFromXML="20261216">
+      <OSVersion>10.0</OSVersion>
+      <OSArchitecture>64</OSArchitecture>
+      <OSReleaseIdDisplay>22H2</OSReleaseIdDisplay>
+      <OSReleaseIdFilename>22H2</OSReleaseIdFilename>
+      <OSBuildId>22621</OSBuildId>
+      <OSDescription>Microsoft Windows 11</OSDescription>
+      <OSReleaseId>2009</OSReleaseId>
+      <IsWindows11>true</IsWindows11>
+    </OS>
+    <OS Id="4317" DateAdded="20261216" DateLastModifiedFromXML="20261215">
+      <OSVersion>10.0</OSVersion>
+      <OSArchitecture>64</OSArchitecture>
+      <OSReleaseIdDisplay>23H2</OSReleaseIdDisplay>
+      <OSReleaseIdFilename>23H2</OSReleaseIdFilename>
+      <OSBuildId>22631</OSBuildId>
+      <OSDescription>Microsoft Windows 11</OSDescription>
+      <OSReleaseId>2009</OSReleaseId>
+      <IsWindows11>true</IsWindows11>
+    </OS>
+    <OS Id="4323" DateAdded="20261216" DateLastModifiedFromXML="20261216">
+      <OSVersion>10.0</OSVersion>
+      <OSArchitecture>64</OSArchitecture>
+      <OSReleaseIdDisplay>24H2</OSReleaseIdDisplay>
+      <OSReleaseIdFilename>24H2</OSReleaseIdFilename>
+      <OSBuildId>26100</OSBuildId>
+      <OSDescription>Microsoft Windows 11</OSDescription>
+      <OSReleaseId>2009</OSReleaseId>
+      <IsWindows11>true</IsWindows11>
+    </OS>
+    <OS Id="4333" DateAdded="20261216" DateLastModifiedFromXML="20261216">
+      <OSVersion>10.0</OSVersion>
+      <OSArchitecture>64</OSArchitecture>
+      <OSReleaseIdDisplay>25H2</OSReleaseIdDisplay>
+      <OSReleaseIdFilename>25H2</OSReleaseIdFilename>
+      <OSBuildId>26200</OSBuildId>
+      <OSDescription>Microsoft Windows 11</OSDescription>
+      <OSReleaseId>2009</OSReleaseId>
+      <IsWindows11>true</IsWindows11>
+    </OS>
+    <OS Id="4347" DateAdded="20261216" DateLastModifiedFromXML="20261215">
+      <OSVersion>10.0</OSVersion>
+      <OSArchitecture>64</OSArchitecture>
+      <OSReleaseIdDisplay>26H2</OSReleaseIdDisplay>
+      <OSReleaseIdFilename>26H2</OSReleaseIdFilename>
+      <OSBuildId>26300</OSBuildId>
+      <OSDescription>Microsoft Windows 11</OSDescription>
+      <OSFromCapture>0</OSFromCapture>
+      <OSReleaseId>2009</OSReleaseId>
+      <IsWindows11>true</IsWindows11>
+    </OS>
+    <SystemFamily>103C_53335X HP Workstation</SystemFamily>
+    <SystemID>8b24</SystemID>
+  </Platform>
+  <Platform DateAdded="20261216" DateLastModified="20261216">
+    <ProductName DPBCompliant="true" Id="2102796898" UDPCompliant="true">HP Z2 Mini G1a Workstation Desktop PC</ProductName>
+    <OS Id="4323" DateAdded="20261216" DateLastModifiedFromXML="20261211">
+      <OSVersion>10.0</OSVersion>
+      <OSArchitecture>64</OSArchitecture>
+      <OSReleaseIdDisplay>24H2</OSReleaseIdDisplay>
+      <OSReleaseIdFilename>24H2</OSReleaseIdFilename>
+      <OSBuildId>26100</OSBuildId>
+      <OSDescription>Microsoft Windows 11</OSDescription>
+      <OSReleaseId>2009</OSReleaseId>
+      <IsWindows11>true</IsWindows11>
+    </OS>
+    <OS Id="4333" DateAdded="20261216" DateLastModifiedFromXML="20261215">
+      <OSVersion>10.0</OSVersion>
+      <OSArchitecture>64</OSArchitecture>
+      <OSReleaseIdDisplay>25H2</OSReleaseIdDisplay>
+      <OSReleaseIdFilename>25H2</OSReleaseIdFilename>
+      <OSBuildId>26200</OSBuildId>
+      <OSDescription>Microsoft Windows 11</OSDescription>
+      <OSReleaseId>2009</OSReleaseId>
+      <IsWindows11>true</IsWindows11>
+    </OS>
+    <OS Id="4347" DateAdded="20261216" DateLastModifiedFromXML="20261212">
+      <OSVersion>10.0</OSVersion>
+      <OSArchitecture>64</OSArchitecture>
+      <OSReleaseIdDisplay>26H2</OSReleaseIdDisplay>
+      <OSReleaseIdFilename>26H2</OSReleaseIdFilename>
+      <OSBuildId>26300</OSBuildId>
+      <OSDescription>Microsoft Windows 11</OSDescription>
+      <OSFromCapture>0</OSFromCapture>
+      <OSReleaseId>2009</OSReleaseId>
+      <IsWindows11>true</IsWindows11>
+    </OS>
+    <SystemFamily>103C_53335X HP Workstation</SystemFamily>
+    <SystemID>8d1d</SystemID>
+  </Platform>
+</ImagePal>
