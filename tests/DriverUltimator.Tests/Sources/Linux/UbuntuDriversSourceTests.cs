@@ -86,6 +86,24 @@ public class UbuntuDriversSourceTests
         Assert.Equal("Driver", offer.Category);
     }
 
+    [Theory]
+    [InlineData("install ok installed", true)]
+    [InlineData("hold ok installed", true)]
+    [InlineData("install ok installedinstall ok installed", true)]
+    [InlineData("deinstall ok config-files", false)]
+    [InlineData("install ok half-installed", false)]
+    [InlineData("install ok unpacked", false)]
+    public void Held_packages_count_as_installed(string status, bool expected) =>
+        Assert.Equal(expected, UbuntuDriversSource.IsInstalledStatus(status));
+
+    [Fact]
+    public async Task A_held_recommended_driver_is_not_offered_again()
+    {
+        var runner = Runner().On("dpkg-query -W -f=${Status} nvidia-driver-550", "hold ok installed");
+
+        Assert.Empty(await Source(runner).FindOffersAsync(LinuxTestSystems.Ubuntu, [], null, TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task Failure_is_reported_with_the_tool_message()
     {

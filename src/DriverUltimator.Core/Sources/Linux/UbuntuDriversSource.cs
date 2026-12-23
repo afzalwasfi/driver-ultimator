@@ -98,8 +98,15 @@ public sealed class UbuntuDriversSource : IDriverSource
     private async Task<bool> IsInstalledAsync(string package, CancellationToken ct)
     {
         var result = await _runner.TryRunAsync("dpkg-query", ["-W", "-f=${Status}", package], Timeout, ct).ConfigureAwait(false);
-        return result is { ExitCode: 0 } && result.StandardOutput.Contains("install ok installed", StringComparison.Ordinal);
+        return result is { ExitCode: 0 } && IsInstalledStatus(result.StandardOutput);
     }
+
+    /// <summary>
+    /// dpkg's Status is "want error-flag state", e.g. "install ok installed". A package on hold reads
+    /// "hold ok installed" and is installed too; "deinstall ok config-files" is not. A package installed
+    /// for two architectures prints two statuses run together, so this looks for the state anywhere.
+    /// </summary>
+    internal static bool IsInstalledStatus(string status) => status.Contains(" ok installed", StringComparison.Ordinal);
 
     private async Task<string?> CandidateAsync(string package, CancellationToken ct)
     {
