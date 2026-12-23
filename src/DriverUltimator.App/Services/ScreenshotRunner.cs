@@ -37,6 +37,15 @@ internal static class ScreenshotRunner
                 await DriveAsync(vm, options.ScreenshotState);
             }
 
+            // A focused search box shows its text selected; a picture of the page shouldn't.
+            if (vm.IsFindOpen)
+            {
+                foreach (var box in window.GetVisualDescendants().OfType<TextBox>())
+                {
+                    box.ClearSelection();
+                }
+            }
+
             // Let layout settle and any 160 ms reveal finish.
             await Task.Delay(600);
             if (options.ScreenshotState == ScreenshotState.Full)

@@ -51,6 +51,7 @@ chmod +x DriverUltimator-<version>-x86_64.AppImage
 
 - **Finds missing drivers:** devices with no driver, or running on a generic Windows fallback driver.
 - **Finds outdated drivers:** compares each installed driver with the newest version every official source offers, and picks the newest one.
+- **Find drivers for any PC or device (Windows):** search an HP, Dell or Lenovo model by name or number, or any device by name or hardware ID, and save the official packages to a folder. Handy before reinstalling Windows, or for a PC that isn't online.
 - **Official sources only:** manufacturer catalogs, NVIDIA, the Microsoft Update Catalog, fwupd/LVFS and your distribution's packages. Never third-party driver-pack sites.
 - **Verified before install:** vendor checksums and, on Windows, the Authenticode signer of every installer.
 - **Safe by default:** creates a restore point first, never pre-selects firmware or BIOS updates, and one failed install doesn't stop the rest.
@@ -87,6 +88,16 @@ chmod +x DriverUltimator-<version>-x86_64.AppImage
 1. **Scan:** open Driver Ultimator and choose **Scan now** (or press <kbd>F5</kbd>). It reads your hardware and asks every official source that applies to your PC. A scan usually takes under a minute.
 2. **Review:** missing drivers are listed first, then updates. Each row shows the installed version, the newest version, where it comes from and when it was released. Expand a row to see what other sources offered.
 3. **Install:** keep the drivers you want ticked and choose **Install N updates** (or press <kbd>Ctrl</kbd>+<kbd>I</kbd>). On Windows, choose **Restart as administrator** first if the app asks. When it's done, choose **Restart now** if any driver needs a restart.
+
+### Find drivers for another PC or a device
+
+On Windows, choose **Find drivers** at the top of the window.
+
+1. **Search:** type a PC model or model number (`EliteBook 840 G5`, `Latitude 7420`, `ThinkPad T480`, `20L5`), or a device name or hardware ID (`Intel AX201`, `PCI\VEN_8086&DEV_9D71`). **Search for this PC** fills in your own model.
+2. **Choose:** pick a model to see every driver its maker publishes for it, and choose the Windows version. Device searches list matching packages from the Microsoft Update Catalog.
+3. **Download:** tick what you want and choose **Download N drivers**. Packages are saved to `Downloads\Driver Ultimator\<model>` (or a folder you choose) after the same checksum and signature checks as an install. They aren't installed: run them on the PC they're for.
+
+![Find drivers, light](docs/screenshot-find.png)
 
 ## Command-line options
 
@@ -175,6 +186,7 @@ driver-ultimator/
 ├── src/
 │   ├── DriverUltimator.Core/
 │   │   ├── Engine/              Scan engine (newest offer wins) and install pipeline
+│   │   ├── Search/              Find drivers by PC model or device, and save them to a folder
 │   │   ├── Sources/Windows/     HP, Dell, Lenovo, NVIDIA, Microsoft Update Catalog
 │   │   ├── Sources/Linux/       fwupd, ubuntu-drivers, package managers
 │   │   ├── Platform/Windows/    WMI device scan, downloads, signatures, installers, restore points

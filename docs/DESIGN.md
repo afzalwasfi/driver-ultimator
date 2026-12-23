@@ -92,6 +92,36 @@ Before the first scan the pads are blank. While scanning, a light travels along 
 
 The primary action moves through **Scan now**, then **Install N updates**, then **Restart now**.
 
+## Find drivers
+
+A second page, reached from the header tabs **This PC** and **Find drivers** (Windows only; the tabs are hidden on Linux). The current tab is ink with a 2 px accent rule under it; the other is muted ink.
+
+```
+[mark] Driver Ultimator   This PC   Find drivers       HP EliteBook 840 G5, Windows 10 Pro 22H2   Settings
+
+[ (o) PC model, model number, device or hardware ID ] [Search]   Search for this PC: HP EliteBook 840 G5
+
+< All results
+HP EliteBook 840 G5 Notebook PC                          [Change folder] [Download 7 drivers (654 MB)]
+This PC. From the HP official catalog, system board 83B2.        Saves to Downloads\Driver Ultimator\...
+Windows version [Windows 10, version 22H2 v]                      Select all drivers   Clear selection
++----------------------------------------------------------------------------------------------------+
+| Drivers 7                                                                                          |
+| [x] Intel WLAN Driver                         23.110.0.5             37.1 MB                       |
+|     (v) Saved  Network                        Released 7 Oct 2026                                  |
+| Firmware and BIOS 1 ...   Sources searched ...                                                     |
++----------------------------------------------------------------------------------------------------+
+```
+
+- **Before a search:** example searches as buttons, and where to find a model number or a hardware ID.
+- **Results:** "PC models" (each row opens the model; this PC's row says so) and "Device drivers" from the Microsoft Update Catalog, then "Sources searched".
+- **A model:** its drivers for the chosen Windows version, which starts at this PC's own version when the model is this PC. Drivers are pre-selected; firmware and BIOS never are.
+- **Downloading:** the primary action becomes **Stop**; each row shows Waiting, Downloading with a bar, then Saved (with the file and its verified signer) or Not saved with the reason. The summary line says where the files went, and **Open folder** opens it.
+- Search leads (accent) until something is selected; then **Download** does. One primary action at a time.
+- Nothing on this page installs. Saved packages pass the same checksum and signature checks as an install, and a file that fails is deleted.
+
+![Find drivers, light](screenshot-find.png)
+
 ## Principles
 
 - **One accent, one primary action.** Spend boldness on the strip; keep everything else quiet.
@@ -102,7 +132,8 @@ The primary action moves through **Scan now**, then **Install N updates**, then 
   - While installing, a contact whose driver finishes cross-fades to its new status in 160 ms. Contacts that didn't change stay still.
   - `--screenshot <folder> --screenshot-state tour` records the whole flow as frames; `docs/demo.gif` is made from them with FFmpeg.
 - **Keyboard first-class.**
-  - F5 scans, Ctrl+I installs the selection and Esc closes settings.
+  - F5 scans, Ctrl+I installs the selection and Esc closes settings (or leaves Find drivers).
+  - In Find drivers, Enter searches and focus starts in the search box.
   - Focus rings are visible.
   - Icon-only buttons and status icons carry `AutomationProperties.Name`.
 

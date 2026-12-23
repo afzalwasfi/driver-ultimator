@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Find drivers** (Windows): a new page to search for drivers by PC model or model number (HP, Dell and Lenovo catalogs) or by device name or hardware ID (Microsoft Update Catalog), and save the official packages to a folder. **Search for this PC** finds your own model and its Windows version. Saved packages get the same checksum and signature checks as an install, and nothing is installed.
+
 ## [1.0.3] - 2026-12-23
 
 ### Changed
