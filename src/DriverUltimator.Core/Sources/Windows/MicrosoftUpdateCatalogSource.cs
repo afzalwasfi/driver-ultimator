@@ -19,8 +19,13 @@ public sealed class MicrosoftUpdateCatalogSource : IDriverSource
     /// <summary>Details pages read per device while looking for a package that lists the device's own IDs.</summary>
     internal const int MaxDetailChecksPerDevice = 6;
 
+    /// <summary>Shown as the version of catalog rows that give none (the catalog itself shows "n/a").</summary>
+    internal const string NoVersion = "n/a";
+
+    /// <summary>How long one search, details page or download lookup may take.</summary>
+    internal static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(30);
+
     private const string BaseUrl = "https://catalog.update.microsoft.com/";
-    private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(30);
 
     private readonly HttpClient _http;
     private readonly IAppLog _log;
@@ -96,7 +101,7 @@ public sealed class MicrosoftUpdateCatalogSource : IDriverSource
         await Parallel.ForEachAsync(
             chosen.Select(c => c.Row.UpdateId).Distinct(StringComparer.OrdinalIgnoreCase),
             new ParallelOptions { MaxDegreeOfParallelism = Concurrency, CancellationToken = ct },
-            async (updateId, token) => downloads[updateId] = await ResolveDownloadAsync(updateId, token).ConfigureAwait(false)).ConfigureAwait(false);
+            async (updateId, token) => downloads[updateId] = await ResolveDownloadAsync(_http, _log, updateId, token).ConfigureAwait(false)).ConfigureAwait(false);
 
         var offers = new List<DriverOffer>();
         foreach (var (device, row) in chosen)
@@ -142,12 +147,13 @@ public sealed class MicrosoftUpdateCatalogSource : IDriverSource
 
     internal static Uri DetailsUrl(string updateId) => new(BaseUrl + "ScopedViewInline.aspx?updateid=" + Uri.EscapeDataString(updateId));
 
-    internal static DriverOffer ToOffer(MuCatalogRow row, MuCatalogDownload download, string instanceId) => new()
+    /// <summary>The offer for a catalog row; <paramref name="instanceId"/> is null when it is not for a present device.</summary>
+    internal static DriverOffer ToOffer(MuCatalogRow row, MuCatalogDownload download, string? instanceId) => new()
     {
         SourceId = "mucatalog",
         SourceName = "Microsoft Update Catalog",
         Title = row.Title,
-        Version = row.Version!,
+        Version = row.Version ?? NoVersion,
         ReleaseDate = row.LastUpdated,
         DeviceInstanceId = instanceId,
         Category = MuCatalogSelection.Category(row.Classification),
@@ -254,33 +260,36 @@ public sealed class MicrosoftUpdateCatalogSource : IDriverSource
         }
     }
 
-    private async Task<MuCatalogDownload?> ResolveDownloadAsync(string updateId, CancellationToken ct)
+    /// <summary>
+    /// Asks DownloadDialog.aspx for the file behind one update. Failures and timeouts are logged and give null.
+    /// </summary>
+    internal static async Task<MuCatalogDownload?> ResolveDownloadAsync(HttpClient http, IAppLog log, string updateId, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(QueryTimeout);
         try
         {
-            using var request = WindowsHttp.Create(_http, HttpMethod.Post, new Uri(BaseUrl + "DownloadDialog.aspx"));
+            using var request = WindowsHttp.Create(http, HttpMethod.Post, new Uri(BaseUrl + "DownloadDialog.aspx"));
             request.Content = new FormUrlEncodedContent([new KeyValuePair<string, string>("updateIDs", MuCatalogDownloadDialog.UpdateIdsJson(updateId))]);
-            using var response = await _http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+            using var response = await http.SendAsync(request, timeout.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             var html = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
             var download = MuCatalogDownloadDialog.Parse(html);
             if (download is null)
             {
-                _log.Warn($"mucatalog: no download link was listed for update {updateId}.");
+                log.Warn($"mucatalog: no download link was listed for update {updateId}.");
             }
 
             return download;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            _log.Warn($"mucatalog: looking up the download for update {updateId} timed out.");
+            log.Warn($"mucatalog: looking up the download for update {updateId} timed out.");
             return null;
         }
         catch (HttpRequestException ex)
         {
-            _log.Warn($"mucatalog: looking up the download for update {updateId} failed: {ex.Message}");
+            log.Warn($"mucatalog: looking up the download for update {updateId} failed: {ex.Message}");
             return null;
         }
     }

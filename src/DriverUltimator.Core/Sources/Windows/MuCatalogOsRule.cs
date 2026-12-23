@@ -68,6 +68,25 @@ internal static partial class MuCatalogOsRule
             ? build >= WindowsCatalogHelpers.FirstWindows11Build && t.MinBuild <= build
             : t.MinBuild <= build);
 
+    /// <summary>
+    /// The targets in words, oldest first per Windows generation: "Windows 10, version 1809 and later; Windows 11,
+    /// version 22H2 and later". Empty when no Windows 10 or 11 client target is named.
+    /// </summary>
+    public static string Describe(IEnumerable<(bool IsWindows11, int MinBuild)> targets)
+    {
+        var parts = new List<string>(2);
+        foreach (var group in targets.GroupBy(t => t.IsWindows11).OrderBy(g => g.Key))
+        {
+            var build = group.Min(t => t.MinBuild);
+            var builds = group.Key ? Windows11Builds : Windows10Builds;
+            var release = builds.FirstOrDefault(b => b.Value == build).Key;
+            var name = group.Key ? "Windows 11" : "Windows 10";
+            parts.Add(release is null || build == 10240 ? name : $"{name}, version {release} and later");
+        }
+
+        return string.Join("; ", parts);
+    }
+
     /// <summary>The Windows client targets named in a products cell (S mode and Server are skipped).</summary>
     public static IReadOnlyList<(bool IsWindows11, int MinBuild)> Targets(string products)
     {

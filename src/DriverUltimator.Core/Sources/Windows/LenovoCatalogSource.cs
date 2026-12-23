@@ -50,7 +50,7 @@ public sealed class LenovoCatalogSource : IDriverSource
         XDocument catalog;
         try
         {
-            catalog = await LoadAsync(catalogUrl, $"lenovo/{WindowsHttp.FileNameOf(catalogUrl)}", null, ct).ConfigureAwait(false);
+            catalog = await LoadAsync(_cache, catalogUrl, CatalogCacheKey(catalogUrl), null, ct).ConfigureAwait(false);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
@@ -68,7 +68,7 @@ public sealed class LenovoCatalogSource : IDriverSource
             new ParallelOptions { MaxDegreeOfParallelism = Concurrency, CancellationToken = ct },
             async (packageRef, token) =>
             {
-                var package = await LoadPackageAsync(packageRef, token).ConfigureAwait(false);
+                var package = await LoadPackageAsync(_cache, _log, packageRef, token).ConfigureAwait(false);
                 if (package is null)
                 {
                     return;
@@ -92,7 +92,14 @@ public sealed class LenovoCatalogSource : IDriverSource
     internal static Uri CatalogUrl(string machineType, SystemInfo system) =>
         new($"https://download.lenovo.com/catalog/{machineType}_{(WindowsCatalogHelpers.IsWindows11(system) ? "Win11" : "Win10")}.xml");
 
-    private async Task<LenovoPackage?> LoadPackageAsync(LenovoPackageRef packageRef, CancellationToken ct)
+    /// <summary>Where a model catalog ({MT}_Win10.xml or {MT}_Win11.xml) is kept in the cache folder.</summary>
+    internal static string CatalogCacheKey(Uri catalogUrl) => $"lenovo/{WindowsHttp.FileNameOf(catalogUrl)}";
+
+    /// <summary>
+    /// Downloads (or reads from the cache) and parses one package descriptor, checked against the SHA-256 the
+    /// catalog lists. A descriptor that cannot be read or fails the check is logged and gives null.
+    /// </summary>
+    internal static async Task<LenovoPackage?> LoadPackageAsync(CatalogCache cache, IAppLog log, LenovoPackageRef packageRef, CancellationToken ct)
     {
         try
         {
@@ -100,19 +107,20 @@ public sealed class LenovoCatalogSource : IDriverSource
             var key = packageRef.Sha256 is null
                 ? $"lenovo/packages/{WindowsHttp.FileNameOf(packageRef.Location)}"
                 : $"lenovo/packages/{packageRef.Sha256.ToLowerInvariant()}.xml";
-            var doc = await LoadAsync(packageRef.Location, key, packageRef.Sha256, ct).ConfigureAwait(false);
+            var doc = await LoadAsync(cache, packageRef.Location, key, packageRef.Sha256, ct).ConfigureAwait(false);
             return LenovoCatalog.ParsePackage(doc, packageRef.Location);
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or System.Xml.XmlException)
         {
-            _log.Warn($"lenovo: skipped {packageRef.Location}: {ex.Message}");
+            log.Warn($"lenovo: skipped {packageRef.Location}: {ex.Message}");
             return null;
         }
     }
 
-    private async Task<XDocument> LoadAsync(Uri url, string cacheKey, string? sha256, CancellationToken ct)
+    /// <summary>Downloads (or reads from the cache) and parses an XML file.</summary>
+    internal static async Task<XDocument> LoadAsync(CatalogCache cache, Uri url, string cacheKey, string? sha256, CancellationToken ct)
     {
-        var path = await _cache.GetFileAsync(url, cacheKey, ct, sha256).ConfigureAwait(false);
+        var path = await cache.GetFileAsync(url, cacheKey, ct, sha256).ConfigureAwait(false);
         var stream = File.OpenRead(path);
         await using (stream.ConfigureAwait(false))
         {
