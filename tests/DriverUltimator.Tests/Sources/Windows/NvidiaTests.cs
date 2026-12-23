@@ -9,6 +9,8 @@ public class NvidiaVersionTests
 {
     [Theory]
     [InlineData("32.0.15.6147", "561.47")]
+    [InlineData("31.0.15.8157", "581.57")]
+    [InlineData("32.0.15.8278", "582.78")]
     [InlineData("32.0.16.2147", "621.47")]
     [InlineData("31.0.15.5222", "552.22")]
     [InlineData("27.21.14.5671", "456.71")]
