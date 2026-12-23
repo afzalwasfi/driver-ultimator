@@ -15,6 +15,9 @@ public class DellModelCatalogTests
     private const string IndexFixture = "dell-catalogindex-search-excerpt.utf16.xml";
     private const string ModelFixture = "dell-xps-0a43-excerpt.utf16.xml";
 
+    // Four Intel Bluetooth packages of the XPS 13 9310 catalog, all Dell component 103306, under four names.
+    private const string RenamedFixture = "dell-xps-0a43-bluetooth-renamed.utf16.xml";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static byte[] Utf16(string xml) => [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(xml)];
@@ -35,14 +38,17 @@ public class DellModelCatalogTests
         return index[start..index.IndexOf('<', start)];
     }
 
-    private static (DellModelCatalog Catalog, FakeHttpHandler Http) Create(TempDir dir)
+    private static (DellModelCatalog Catalog, FakeHttpHandler Http) Create(TempDir dir, string modelFixture = ModelFixture)
     {
-        var model = File.ReadAllBytes(Fixture.PathOf("search", ModelFixture));
+        var model = File.ReadAllBytes(Fixture.PathOf("search", modelFixture));
         var handler = new FakeHttpHandler()
             .Add(IndexUrl, IndexFor(model))
             .Add(Xps9310Url, model);
         return (new DellModelCatalog(new HttpClient(handler), new FakeProcessRunner(), NullAppLog.Instance, dir.Path), handler);
     }
+
+    private static string ReleaseIdOf(DriverOffer offer) =>
+        (offer.Description ?? string.Empty).Replace("Dell Update Package ", string.Empty, StringComparison.Ordinal);
 
     private static async Task<ModelMatch> Xps9310Async(DellModelCatalog catalog) =>
         Assert.Single(await catalog.FindModelsAsync("0A43", 10, Ct));
@@ -233,6 +239,134 @@ public class DellModelCatalogTests
         Assert.Equal(("Dell Update Package NEW10", "2.0"), (onWindows10.Description, onWindows10.Version));
         var older = Assert.Single(await catalog.FindModelsAsync("0DEF", 10, Ct));
         Assert.Equal(["windows10"], (await catalog.GetOsOptionsAsync(older, Ct)).Select(o => o.Id));
+    }
+
+    [Fact]
+    public async Task A_renamed_package_is_left_out_when_newer_packages_list_all_of_its_devices()
+    {
+        using var dir = new TempDir();
+        var (catalog, _) = Create(dir, RenamedFixture);
+        var model = await Xps9310Async(catalog);
+
+        var onWindows11 = await catalog.GetDriversAsync(model, new CatalogOs("windows11", "Windows 11", true, 0), null, Ct);
+        var onWindows10 = await catalog.GetDriversAsync(model, new CatalogOs("windows10", "Windows 10", false, 0), null, Ct);
+
+        // 989C2 (22.0.0.2, October 2020) lists nothing that 24.40.0.3 and 22.200.0.2 do not list between them.
+        // 22.200.0.2 stays because it is the newest package for the Intel 8265 (USB\VID_8087&PID_0A2B), which
+        // 24.40.0.3 dropped; 21.110.0.3 predates DCH drivers and lists PCI IDs no newer package lists.
+        Assert.Equal(
+            [
+                ("V7DPV", "24.40.0.3", "Intel BE2xx/AX4xx/AX2xx/9xxx and Killer BE17xx/AX16xx Bluetooth Driver"),
+                ("XJFW3", "22.200.0.2", "Killer AX1690/AX1675/AX1650 and Intel AX411/AX211/AX210/AX201/AX200/9560/9462/9260/8265/8260/7265/3165 Bluetooth UWD Driver"),
+                ("562FN", "21.110.0.3", "Killer AX1650 and Intel AX200/AX201/9260/9560/9462/8265/8260/7265/3165 Bluetooth UWD Driver"),
+            ],
+            onWindows11.Select(o => (ReleaseIdOf(o), o.Version, o.Title)).OrderByDescending(t => t.Version, StringComparer.Ordinal));
+
+        // 24.40.0.3 is for Windows 11 only, so on Windows 10 22.200.0.2 alone replaces 22.0.0.2.
+        Assert.Equal(["Dell Update Package 562FN", "Dell Update Package XJFW3"], onWindows10.Select(o => o.Description).Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    // Windows matches USB\VID_8087&PID_0026 to a device whose hardware IDs include ...&REV_0001.
+    [InlineData(
+        """<Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026&amp;REV_0001</Generic></Device>""",
+        """<Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026</Generic></Device>""",
+        true)]
+    // ...but not the other way round: the older package also serves other revisions.
+    [InlineData(
+        """<Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026</Generic></Device>""",
+        """<Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026&amp;REV_0001</Generic></Device>""",
+        false)]
+    // A PCI ID without a subsystem serves every subsystem.
+    [InlineData(
+        """<Device componentID="1" infType="base"><PCIInfo vendorID="8086" deviceID="2723" subVendorID="8086" subDeviceID="0080" /></Device>""",
+        """<Device componentID="1" infType="base"><PCIInfo vendorID="8086" deviceID="2723" subVendorID="" subDeviceID="" /></Device>""",
+        true)]
+    // The same hardware under another Dell component is a different product line.
+    [InlineData(
+        """<Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026</Generic></Device>""",
+        """<Device componentID="2" infType="base"><Generic>USB\VID_8087&amp;PID_0026</Generic></Device>""",
+        false)]
+    // An extension INF is an add-on to the base driver, so the newer package must carry the same extension.
+    [InlineData(
+        """<Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026</Generic></Device><Device componentID="1" infType="extension" id="{5AFF9434-8CF0-4FBA-AA68-6669000CB34A}" />""",
+        """<Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026</Generic></Device>""",
+        false)]
+    [InlineData(
+        """<Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026</Generic></Device><Device componentID="1" infType="extension" id="{5AFF9434-8CF0-4FBA-AA68-6669000CB34A}" />""",
+        """<Device componentID="1" infType="extension" id="{5aff9434-8cf0-4fba-aa68-6669000cb34a}" /><Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026&amp;REV_0001</Generic><Generic>USB\VID_8087&amp;PID_0026</Generic></Device>""",
+        true)]
+    // A device Dell names only by its display name could be anything, so the package is kept.
+    [InlineData(
+        """<Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026</Generic></Device><Device componentID="1" infType="base" />""",
+        """<Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026</Generic></Device>""",
+        false)]
+    // Every component of the older package must live on in a newer one.
+    [InlineData(
+        """<Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026</Generic></Device><Device componentID="2" infType="base"><Generic>USB\VID_8087&amp;PID_0026</Generic></Device>""",
+        """<Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026</Generic></Device>""",
+        false)]
+    public async Task A_package_is_left_out_only_when_newer_packages_list_all_of_its_devices(string olderDevices, string newerDevices, bool leftOut)
+    {
+        using var dir = new TempDir();
+        var offers = await RenamedPairAsync(dir, olderDevices, newerDevices, false, false);
+
+        Assert.Equal(leftOut ? ["NEW"] : ["NEW", "OLD"], offers.Select(o => ReleaseIdOf(o)).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task On_windows_11_a_windows_10_package_does_not_replace_one_listed_for_windows_11()
+    {
+        using var dir = new TempDir();
+        const string Devices = """<Device componentID="1" infType="base"><Generic>USB\VID_8087&amp;PID_0026</Generic></Device>""";
+
+        var newerForWindows10Only = await RenamedPairAsync(dir, Devices, Devices, olderOnWindows11: true, newerOnWindows11: false);
+        var bothForWindows11 = await RenamedPairAsync(dir, Devices, Devices, olderOnWindows11: true, newerOnWindows11: true);
+
+        Assert.Equal(2, newerForWindows10Only.Count);
+        Assert.Equal("Dell Update Package NEW", Assert.Single(bothForWindows11).Description);
+    }
+
+    /// <summary>
+    /// A catalog with an older package and a newer one under another name, as Dell lists a renamed
+    /// package, and the offers for Windows 11 (when either is listed for it) or else Windows 10.
+    /// </summary>
+    private static async Task<IReadOnlyList<DriverOffer>> RenamedPairAsync(
+        TempDir dir, string olderDevices, string newerDevices, bool olderOnWindows11, bool newerOnWindows11)
+    {
+        var index = """
+            <?xml version="1.0" encoding="utf-16"?>
+            <ManifestIndex xmlns="openmanage/cm/dm">
+              <GroupManifest>
+                <SupportedSystems><Brand><Display lang="en"><![CDATA[Latitude]]></Display>
+                  <Model systemID="0ABC"><Display lang="en"><![CDATA[1234]]></Display></Model></Brand></SupportedSystems>
+                <ManifestInformation path="FOLDER1/1/Latitude_0ABC.cab" />
+              </GroupManifest>
+            </ManifestIndex>
+            """;
+        const string Windows10 = """<OperatingSystem osCode="W10P4" osArch="x64" majorVersion="10"><Display lang="en"><![CDATA[Windows 10 64-Bit]]></Display></OperatingSystem>""";
+        const string Windows11 = """<OperatingSystem osCode="W21P4" osArch="x64" majorVersion="10"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem>""";
+        static string Component(string id, string name, string version, string devices, bool windows11) => $"""
+            <SoftwareComponent releaseID="{id}" vendorVersion="{version}" path="FOLDER2/1/{id}.EXE">
+              <Name><Display lang="en"><![CDATA[{name}]]></Display></Name>
+              <ComponentType value="DRVR" />
+              <SupportedDCHDevices>{devices}</SupportedDCHDevices>
+              <SupportedOperatingSystems>{(windows11 ? Windows11 : Windows10)}</SupportedOperatingSystems>
+            </SoftwareComponent>
+            """;
+        var model = $"""
+            <Manifest xmlns="openmanage/cm/dm">
+            {Component("OLD", "Intel AX200/AX201 Bluetooth UWD Driver", "22.0.0.2", olderDevices, olderOnWindows11)}
+            {Component("NEW", "Intel AX2xx Bluetooth Driver", "24.40.0.3", newerDevices, newerOnWindows11)}
+            </Manifest>
+            """;
+        var handler = new FakeHttpHandler()
+            .Add(IndexUrl, Utf16(index))
+            .Add("https://downloads.dell.com/FOLDER1/1/Latitude_0ABC.cab", model);
+        var catalog = new DellModelCatalog(new HttpClient(handler), new FakeProcessRunner(), NullAppLog.Instance, Path.Combine(dir.Path, Guid.NewGuid().ToString("N")));
+        var match = Assert.Single(await catalog.FindModelsAsync("0ABC", 10, Ct));
+        var windows11 = olderOnWindows11 || newerOnWindows11;
+        return await catalog.GetDriversAsync(match, windows11 ? new CatalogOs("windows11", "Windows 11", true, 0) : new CatalogOs("windows10", "Windows 10", false, 0), null, Ct);
     }
 
     [Fact]

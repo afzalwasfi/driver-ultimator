@@ -22,6 +22,14 @@ internal sealed record DellPnpInfo(string PnpId, string ProductId);
 
 internal sealed record DellOs(string OsCode, string Arch, string MajorVersion, string Display);
 
+/// <summary>
+/// One device a package lists: Dell's component ID for it, the kind of INF that installs it ("base" for the
+/// driver itself, "extension" or "component" for add-ons; packages from before DCH drivers list only base
+/// drivers) and its hardware IDs written the way Windows writes them (PCI\VEN_8086&amp;DEV_2723&amp;SUBSYS_00808086,
+/// USB\VID_8087&amp;PID_0026&amp;REV_0000). An extension INF is listed by its extension ID instead.
+/// </summary>
+internal sealed record DellDevice(string? ComponentId, string InfType, IReadOnlyList<string> HardwareIds);
+
 /// <summary>One SoftwareComponent of a Dell model catalog.</summary>
 internal sealed record DellComponent(
     string ReleaseId,
@@ -38,7 +46,13 @@ internal sealed record DellComponent(
     IReadOnlyList<DellPciInfo> Pci,
     IReadOnlyList<DellPnpInfo> Pnp,
     IReadOnlyList<DellOs> OperatingSystems,
-    Uri? DetailsUrl);
+    Uri? DetailsUrl)
+{
+    /// <summary>
+    /// Every device the package lists, from SupportedDevices or, for DCH drivers, SupportedDCHDevices.
+    /// </summary>
+    public IReadOnlyList<DellDevice> Devices { get; init; } = [];
+}
 
 /// <summary>
 /// Pure parsing of Dell's catalogs. CatalogIndexPC.cab lists one catalog cab per model (keyed by the
@@ -169,7 +183,10 @@ internal static class DellCatalog
             pci,
             pnp,
             os,
-            WindowsCatalogHelpers.TryUri((string?)Child(c, "ImportantInfo")?.Attribute("URL")));
+            WindowsCatalogHelpers.TryUri((string?)Child(c, "ImportantInfo")?.Attribute("URL")))
+        {
+            Devices = ParseDevices(c),
+        };
     }
 
     /// <summary>
@@ -296,6 +313,78 @@ internal static class DellCatalog
         var tail = slash >= 0 ? raw[(slash + 1)..] : raw;
         var token = p.PnpId + p.ProductId;
         return tail.StartsWith(token, StringComparison.OrdinalIgnoreCase) && (tail.Length == token.Length || tail[token.Length] is '&' or '\\');
+    }
+
+    /// <summary>
+    /// The devices of SupportedDevices (older packages) and SupportedDCHDevices (DCH drivers). A device can
+    /// come out with no hardware ID: BIOS and firmware packages name the device only by its display name.
+    /// </summary>
+    private static List<DellDevice> ParseDevices(XElement c)
+    {
+        var devices = new List<DellDevice>();
+        foreach (var list in c.Elements().Where(e => e.Name.LocalName is "SupportedDevices" or "SupportedDCHDevices"))
+        {
+            foreach (var device in list.Elements().Where(e => e.Name.LocalName == "Device"))
+            {
+                var ids = new List<string>();
+                if (Attr(device, "id") is { } extensionId)
+                {
+                    ids.Add(extensionId.ToUpperInvariant());
+                }
+
+                foreach (var e in device.Elements())
+                {
+                    var id = e.Name.LocalName switch
+                    {
+                        "PCIInfo" => PciHardwareId(e),
+                        "PnPInfo" => PnpHardwareId(e),
+                        "Generic" => e.Value.Trim().ToUpperInvariant(),
+                        _ => null,
+                    };
+                    if (!string.IsNullOrEmpty(id))
+                    {
+                        ids.Add(id);
+                    }
+                }
+
+                devices.Add(new DellDevice(Attr(device, "componentID"), Attr(device, "infType") ?? "base", ids));
+            }
+        }
+
+        return devices;
+    }
+
+    /// <summary>PCI\VEN_v&amp;DEV_d, with &amp;SUBSYS_{subDevice}{subVendor} when Dell gives a subsystem.</summary>
+    private static string? PciHardwareId(XElement p)
+    {
+        var vendor = Attr(p, "vendorID");
+        var device = Attr(p, "deviceID");
+        if (vendor is null || device is null)
+        {
+            return null;
+        }
+
+        var subVendor = Attr(p, "subVendorID");
+        var subDevice = Attr(p, "subDeviceID");
+        var id = $"PCI\\VEN_{vendor}&DEV_{device}" + (subVendor is null || subDevice is null ? string.Empty : $"&SUBSYS_{subDevice}{subVendor}");
+        return id.ToUpperInvariant();
+    }
+
+    /// <summary>
+    /// USB\VID_v&amp;PID_p for a four-digit hex vendor ID, otherwise an ACPI ID (ACPI\DLL07A9). Some entries
+    /// name the vendor in ACPIID instead of PNPID.
+    /// </summary>
+    private static string? PnpHardwareId(XElement p)
+    {
+        var vendor = (Child(p, "PNPID") ?? Child(p, "ACPIID"))?.Value.Trim();
+        var product = Child(p, "PnPProductID")?.Value.Trim();
+        if (string.IsNullOrEmpty(vendor) || string.IsNullOrEmpty(product))
+        {
+            return null;
+        }
+
+        var id = vendor.Length == 4 && vendor.All(char.IsAsciiHexDigit) ? $"USB\\VID_{vendor}&PID_{product}" : $"ACPI\\{vendor}{product}";
+        return id.ToUpperInvariant();
     }
 
     private static DellModelCatalogRef? CatalogRef(XElement groupManifest)
