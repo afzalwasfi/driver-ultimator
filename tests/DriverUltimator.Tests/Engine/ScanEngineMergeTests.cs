@@ -108,6 +108,85 @@ public class ScanEngineMergeTests
     }
 
     [Fact]
+    public void Offer_dated_newer_than_the_vendor_driver_in_use_is_an_update_whatever_its_number()
+    {
+        // HP EliteBook 840 G5: the Thunderbolt controller runs Intel's 17.4.78.21 from 2018, bound through
+        // PCI\VEN_8086&DEV_15D9&CC_0880. HP's catalog lists the same ID for the 1.41.1379.0 driver from 2023.
+        // Equally matching drivers are ranked by date first, so Windows would use the 2023 driver.
+        var thunderbolt = new DeviceInfo
+        {
+            InstanceId = "tbt",
+            Name = "Thunderbolt(TM) Controller - 15D9",
+            DriverVersion = "17.4.78.21",
+            DriverDate = new DateOnly(2018, 9, 6),
+            DriverProvider = "Intel(R) Corporation",
+        };
+        var offer = Offer("hp", "1.41.1379.0", "tbt") with { DriverDate = new DateOnly(2023, 7, 27) };
+
+        var result = ScanEngine.Merge(Sys, [thunderbolt], [offer], []);
+
+        Assert.Equal(DriverStatus.UpdateAvailable, Assert.Single(result.Devices).Status);
+    }
+
+    [Fact]
+    public void Once_the_newer_dated_driver_is_installed_it_is_not_offered_again()
+    {
+        var thunderbolt = new DeviceInfo
+        {
+            InstanceId = "tbt",
+            Name = "Thunderbolt(TM) Controller - 15D9",
+            DriverVersion = "1.41.1379.0",
+            DriverDate = new DateOnly(2023, 7, 27),
+            DriverProvider = "Intel(R) Corporation",
+        };
+        var offer = Offer("hp", "1.41.1379.0", "tbt") with { DriverDate = new DateOnly(2023, 7, 27) };
+
+        Assert.Equal(DriverStatus.UpToDate, Assert.Single(ScanEngine.Merge(Sys, [thunderbolt], [offer], []).Devices).Status);
+    }
+
+    [Fact]
+    public void Newer_date_does_not_beat_a_microsoft_inbox_driver_numbered_higher()
+    {
+        // The Conexant codec on this PC runs Microsoft's hdaudio.inf 10.0.19041.264 (bound through the
+        // compatible ID HDAUDIO\FUNC_01). HP's 8.65.320.20 lists only other boards' SUBSYS for that bus,
+        // so Windows would not bind it; the date rule leaves inbox drivers to the version compare.
+        var codec = new DeviceInfo
+        {
+            InstanceId = "codec",
+            Name = "High Definition Audio Device",
+            DriverVersion = "10.0.19041.264",
+            DriverDate = new DateOnly(2020, 5, 9),
+            DriverProvider = "Microsoft",
+            DriverName = "hdaudio.inf",
+        };
+        var offer = Offer("hp", "8.65.320.20", "codec") with { DriverDate = new DateOnly(2021, 11, 18) };
+
+        Assert.Equal(DriverStatus.UpToDate, Assert.Single(ScanEngine.Merge(Sys, [codec], [offer], []).Devices).Status);
+    }
+
+    [Theory]
+    [InlineData("08/13/2024", "2024-01-01", true)]
+    [InlineData("2024-08-13", "2024-01-01", true)]
+    [InlineData("2024-08-13", "2025-01-01", false)]
+    [InlineData("2024-08-13", null, false)]
+    public void Date_only_offer_is_compared_with_the_installed_driver_date(string offered, string? installedDate, bool expected)
+    {
+        // A date read as 2024.8.13 would always beat a dotted version such as 31.0.101.2130.
+        var device = new DeviceInfo
+        {
+            InstanceId = "dev",
+            Name = "Device",
+            DriverVersion = "31.0.101.2130",
+            DriverDate = installedDate is null ? null : DateOnly.Parse(installedDate, System.Globalization.CultureInfo.InvariantCulture),
+            DriverProvider = "Intel Corporation",
+        };
+
+        var result = ScanEngine.Merge(Sys, [device], [Offer("hp", offered, "dev")], []);
+
+        Assert.Equal(expected ? DriverStatus.UpdateAvailable : DriverStatus.UpToDate, Assert.Single(result.Devices).Status);
+    }
+
+    [Fact]
     public void Offer_without_a_driver_date_falls_back_to_the_version()
     {
         var device = new DeviceInfo { InstanceId = "dev", Name = "Device", DriverVersion = "1.0", DriverDate = new DateOnly(2026, 1, 1), DriverProvider = "HP Inc." };

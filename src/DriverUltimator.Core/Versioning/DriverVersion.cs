@@ -15,13 +15,20 @@ public sealed partial class DriverVersion : IComparable<DriverVersion>, IEquatab
 {
     private readonly long[] _parts;
 
-    private DriverVersion(long[] parts, string original)
+    private DriverVersion(long[] parts, string original, bool isDate = false)
     {
         _parts = parts;
         Original = original;
+        IsDate = isDate;
     }
 
     public string Original { get; }
+
+    /// <summary>
+    /// True when the version was written as a date alone ("2024-08-13"). Its parts are year, month and day,
+    /// which say nothing when compared with a dotted version such as 31.0.101.2130.
+    /// </summary>
+    public bool IsDate { get; }
 
     public IReadOnlyList<long> Parts => _parts;
 
@@ -36,7 +43,7 @@ public sealed partial class DriverVersion : IComparable<DriverVersion>, IEquatab
         var trimmed = text.Trim().TrimStart('v', 'V').TrimEnd('^');
         if (DateParts(trimmed) is { } date)
         {
-            version = new DriverVersion(date, text.Trim());
+            version = new DriverVersion(date, text.Trim(), isDate: true);
             return true;
         }
 

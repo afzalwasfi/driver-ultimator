@@ -117,12 +117,30 @@ public sealed class ScanEngine(
             return false;
         }
 
-        if (installed is not null && IsOlderThanInstalledByDate(offer, device))
+        if (installed is null)
+        {
+            return true;
+        }
+
+        // A version written as a date ("2024-08-13") says nothing against a dotted one: read as 2024.8.13
+        // it would beat 31.0.101.2130 on every scan. Compare it with the installed driver's date instead.
+        if (offered.IsDate != installed.IsDate)
+        {
+            return offered.IsDate && device.DriverDate is { } installedDate &&
+                new DateOnly((int)offered.Parts[0], (int)offered.Parts[1], (int)offered.Parts[2]) > installedDate;
+        }
+
+        if (IsOlderThanInstalledByDate(offer, device))
         {
             return false;
         }
 
-        return installed is null || offered > installed;
+        if (IsNewerThanInstalledByDate(offer, device))
+        {
+            return true;
+        }
+
+        return offered > installed;
     }
 
     /// <summary>
@@ -133,19 +151,33 @@ public sealed class ScanEngine(
     /// Microsoft's inbox drivers are left out: a vendor driver that matches the exact hardware ID
     /// outranks them whatever its date. One day of slack absorbs time zone rounding.
     /// </summary>
-    internal static bool IsOlderThanInstalledByDate(DriverOffer offer, DeviceInfo device)
+    internal static bool IsOlderThanInstalledByDate(DriverOffer offer, DeviceInfo device) =>
+        DaysNewerThanInstalled(offer, device) is < -1;
+
+    /// <summary>
+    /// The other half of the same rule: a driver dated after the vendor driver in use is the one Windows
+    /// picks, even when its number is lower. Intel restarted the Thunderbolt driver's numbering with the
+    /// DCH driver (1.41.1379.0 from 2023 replaces 17.4.78.21 from 2018 on the same hardware ID). Once it is
+    /// installed the dates are equal, so it is not offered again. Microsoft's inbox drivers are left out,
+    /// for the reason above: whether a vendor driver replaces one depends on the IDs matched, not the date.
+    /// </summary>
+    internal static bool IsNewerThanInstalledByDate(DriverOffer offer, DeviceInfo device) =>
+        DaysNewerThanInstalled(offer, device) is > 1;
+
+    /// <summary>Days between the offered and the installed driver date, or null when either is unknown or the installed driver is Microsoft's.</summary>
+    private static int? DaysNewerThanInstalled(DriverOffer offer, DeviceInfo device)
     {
         if (offer.DriverDate is not { } offeredDate || device.DriverDate is not { } installedDate)
         {
-            return false;
+            return null;
         }
 
         if (device.DriverProvider is null || device.DriverProvider.Contains("Microsoft", StringComparison.OrdinalIgnoreCase))
         {
-            return false;
+            return null;
         }
 
-        return offeredDate.DayNumber < installedDate.DayNumber - 1;
+        return offeredDate.DayNumber - installedDate.DayNumber;
     }
 
     /// <summary>
