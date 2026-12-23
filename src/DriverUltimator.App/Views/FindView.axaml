@@ -197,7 +197,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock TextWrapping="Wrap"
-                   Text="Model search covers HP, Dell and Lenovo PCs. Device search covers the drivers Microsoft publishes for every maker, and also takes hardware IDs." />
+                   Text="Model search covers HP and Dell PCs, and Lenovo ThinkPad, ThinkCentre and ThinkStation. Device search covers the drivers Microsoft publishes for every maker, and also takes hardware IDs." />
         <TextBlock Classes="muted" TextWrapping="Wrap"
                    Text="A laptop's model and number are on the sticker underneath, and in Windows under Settings > System > About. A device's hardware ID is in Device Manager: open the device, then Details, then Hardware Ids." />
       </StackPanel>

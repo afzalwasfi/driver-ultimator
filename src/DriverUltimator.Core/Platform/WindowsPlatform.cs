@@ -4,6 +4,8 @@ using DriverUltimator.Core.Infrastructure;
 using DriverUltimator.Core.Platform.Windows;
 using DriverUltimator.Core.Sources.Windows;
 
+using DriverUltimator.Core.Search;
+
 namespace DriverUltimator.Core.Platform;
 
 /// <summary>Wires the Windows inventory, vendor sources and installer.</summary>
@@ -35,6 +37,17 @@ internal static class WindowsPlatform
             Installer: new WindowsDriverInstaller(runner, log),
             RestorePoints: new WindowsRestorePointService(log),
             Elevation: new WindowsElevation(log),
-            Log: log);
+            Log: log)
+        {
+            // Find drivers: model catalogs for HP, Dell and Lenovo, and the Microsoft Update Catalog for devices.
+            Finder = new DriverFinder(
+                [
+                    new HpModelCatalog(http, runner, log, cache),
+                    new DellModelCatalog(http, runner, log, cache),
+                    new LenovoModelCatalog(http, runner, log, cache),
+                ],
+                new MicrosoftUpdateCatalogSearch(http, log),
+                log),
+        };
     }
 }

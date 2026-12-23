@@ -42,7 +42,7 @@ public sealed class DriverFinder(IReadOnlyList<IModelCatalog> catalogs, IDriverS
         }
 
         status?.Report($"Searching for {q}");
-        var modelRuns = Catalogs.Select(c => RunAsync(c.Id, c.DisplayName, () => c.FindModelsAsync(q, ModelsPerCatalog, ct), r => r.Count, ct)).ToList();
+        var modelRuns = Catalogs.Select(c => RunAsync(c.Id, c.DisplayName, () => FindModelsLooselyAsync(c, q, ct), r => r.Count, ct)).ToList();
         var driverRun = includeDevices && DriverSearch is { } search
             ? RunAsync(search.Id, search.DisplayName, () => search.SearchAsync(q, DriverLimit, status, ct), r => r.Count, ct)
             : null;
@@ -63,6 +63,27 @@ public sealed class DriverFinder(IReadOnlyList<IModelCatalog> catalogs, IDriverS
             [.. models.SelectMany(m => m.Items ?? [])],
             drivers?.Items ?? [],
             reports);
+    }
+
+    /// <summary>
+    /// Asks a catalog for models, and when nothing matches, asks again without screen sizes: Dell lists
+    /// the "XPS 13 9310" as "XPS Notebook 9310", so the "13" alone would hide it.
+    /// </summary>
+    private static async Task<IReadOnlyList<ModelMatch>> FindModelsLooselyAsync(IModelCatalog catalog, string query, CancellationToken ct)
+    {
+        var found = await catalog.FindModelsAsync(query, ModelsPerCatalog, ct).ConfigureAwait(false);
+        return found.Count == 0 && WithoutScreenSizes(query) is { } looser
+            ? await catalog.FindModelsAsync(looser, ModelsPerCatalog, ct).ConfigureAwait(false)
+            : found;
+    }
+
+    /// <summary>The query without its one- and two-digit words, or null when that changes nothing or leaves too little.</summary>
+    internal static string? WithoutScreenSizes(string query)
+    {
+        var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var kept = words.Where(w => w.Length > 2 || !w.All(char.IsAsciiDigit)).ToArray();
+        var looser = string.Join(' ', kept);
+        return kept.Length == words.Length || looser.Length < MinQueryLength ? null : looser;
     }
 
     /// <summary>Trims and folds runs of white space, so pasted model names search the same as typed ones.</summary>

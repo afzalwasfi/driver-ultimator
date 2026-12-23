@@ -209,8 +209,10 @@ public sealed partial class FindViewModel : ObservableObject
             return;
         }
 
+        // By name first: HP names a board ID after the first model it lists (83B2 is "EliteBook 850 G5"),
+        // so a search by name shows this PC's own name. The key is the fallback.
         Query = ThisPcName ?? _thisPcQuery;
-        await RunSearchAsync(_thisPcQuery, modelsOnly: true, openThisPc: true);
+        await RunSearchAsync(Query, modelsOnly: true, openThisPc: true);
     }
 
     [RelayCommand(CanExecute = nameof(CanSearch), AllowConcurrentExecutions = true)]
@@ -260,10 +262,10 @@ public sealed partial class FindViewModel : ObservableObject
                 ? await _finder.FindModelsAsync(q, status, cts.Token)
                 : await _finder.SearchAsync(q, status, cts.Token);
 
-            // A key like "83B2" that no catalog lists: try the model name before giving up.
-            if (modelsOnly && result.Models.Count == 0 && _system?.Model is { } name && !string.Equals(name, q, StringComparison.OrdinalIgnoreCase))
+            // This PC's name didn't find its catalog entry: look it up by the key its maker uses.
+            if (openThisPc && ThisPcModels(result.Models).Count == 0 && _thisPcQuery is { } key && !string.Equals(key, q, StringComparison.OrdinalIgnoreCase))
             {
-                result = await _finder.SearchAsync(name, status, cts.Token);
+                result = await _finder.FindModelsAsync(key, status, cts.Token);
             }
 
             if (cts != _loadCts)

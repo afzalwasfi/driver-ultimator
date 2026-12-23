@@ -98,8 +98,23 @@ public sealed class MicrosoftUpdateCatalogSearch : IDriverSearch
         classification.StartsWith("Drivers", StringComparison.OrdinalIgnoreCase) ||
         classification.Contains("Firmware", StringComparison.OrdinalIgnoreCase);
 
-    internal static DriverOffer ToOffer(MuCatalogPackage package, MuCatalogDownload download) =>
-        MicrosoftUpdateCatalogSource.ToOffer(package.Row, download, null) with { Description = package.Targets };
+    internal static DriverOffer ToOffer(MuCatalogPackage package, MuCatalogDownload download)
+    {
+        var offer = MicrosoftUpdateCatalogSource.ToOffer(package.Row, download, null) with { Description = package.Targets };
+        return offer.Download is { } spec ? offer with { Download = spec with { FileName = ReadableFileName(offer.Title, spec.FileName) } } : offer;
+    }
+
+    /// <summary>
+    /// The catalog names its files by GUID and hash ("9ca2b92e-…_171e52….cab"). Saved to a folder,
+    /// the package title reads better; the GUID's first block keeps two builds of one title apart.
+    /// </summary>
+    internal static string ReadableFileName(string title, string catalogFileName)
+    {
+        var extension = Path.GetExtension(catalogFileName);
+        var id = Path.GetFileNameWithoutExtension(catalogFileName).Split('-', '_')[0];
+        var name = FinderHelpers.FolderNameFor(title);
+        return id.Length > 0 && id != name ? $"{name} ({id}){extension}" : name + extension;
+    }
 
     /// <summary>
     /// The package's targets come from all its rows. Its own row is the one for the oldest Windows 10 release

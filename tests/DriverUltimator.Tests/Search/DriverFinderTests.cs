@@ -106,6 +106,26 @@ public class DriverFinderTests
     }
 
     [Fact]
+    public async Task A_screen_size_the_catalog_does_not_list_is_dropped_when_nothing_matches()
+    {
+        var dell = new FakeCatalog("dell", q => q == "XPS 9310" ? [new ModelMatch("dell", "Dell", "XPS Notebook 9310", "0A43")] : []);
+        var finder = new DriverFinder([dell], null, new ListLog());
+
+        var result = await finder.SearchAsync("XPS 13 9310", null, CancellationToken.None);
+
+        Assert.Equal("0A43", Assert.Single(result.Models).Key);
+        Assert.Equal(["XPS 13 9310", "XPS 9310"], dell.Queries);
+    }
+
+    [Theory]
+    [InlineData("XPS 13 9310", "XPS 9310")]
+    [InlineData("ThinkPad X1 Carbon Gen 7", "ThinkPad X1 Carbon Gen")]
+    [InlineData("EliteBook 840 G5", null)]
+    [InlineData("15 7", null)]
+    public void Screen_sizes_are_the_short_numbers(string query, string? expected) =>
+        Assert.Equal(expected, DriverFinder.WithoutScreenSizes(query));
+
+    [Fact]
     public void A_model_is_listed_by_the_catalog_that_found_it()
     {
         var hp = new FakeCatalog("hp", _ => []);

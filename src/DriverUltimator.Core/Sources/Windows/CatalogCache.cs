@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 
 namespace DriverUltimator.Core.Sources.Windows;
@@ -9,6 +10,12 @@ namespace DriverUltimator.Core.Sources.Windows;
 /// </summary>
 public sealed class CatalogCache
 {
+    /// <summary>
+    /// One lock per cached file, shared by every cache instance in the process, so a scan and a search
+    /// (or two searches) asking for the same catalog download it once instead of fighting over it.
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> FileLocks = new(StringComparer.OrdinalIgnoreCase);
+
     private readonly HttpClient _http;
     private readonly string _root;
     private readonly TimeProvider _time;
@@ -37,6 +44,20 @@ public sealed class CatalogCache
     {
         ArgumentNullException.ThrowIfNull(url);
         var path = PathFor(cacheKey);
+        var gate = FileLocks.GetOrAdd(path, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await GetFileLockedAsync(url, path, ct, expectedSha256).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<string> GetFileLockedAsync(Uri url, string path, CancellationToken ct, string? expectedSha256)
+    {
         if (IsFresh(path) && (expectedSha256 is null || await HashMatchesAsync(path, expectedSha256, ct).ConfigureAwait(false)))
         {
             return path;

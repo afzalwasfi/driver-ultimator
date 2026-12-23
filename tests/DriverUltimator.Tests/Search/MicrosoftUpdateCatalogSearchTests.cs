@@ -176,4 +176,13 @@ public class MicrosoftUpdateCatalogSearchTests
         Assert.True(offer.IsFirmware);
         Assert.Equal("Firmware", offer.Category);
     }
+
+    [Fact]
+    public void Saved_packages_are_named_after_their_title()
+    {
+        Assert.Equal(
+            "Intel - net - 22.200.0.6 (9ca2b92e).cab",
+            MicrosoftUpdateCatalogSearch.ReadableFileName("Intel - net - 22.200.0.6", "9ca2b92e-1a13-40b0-b15d-3b593adb613e_171e5219a0b106f2be34e17cd71431024ba84b54.cab"));
+        Assert.Equal("Realtek Audio (abc).cab", MicrosoftUpdateCatalogSearch.ReadableFileName("Realtek: Audio?", "abc.cab"));
+    }
 }
