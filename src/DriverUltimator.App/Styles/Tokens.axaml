@@ -1,0 +1,77 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    Driver Ultimator tokens. Palette comes from a circuit board: solder-mask green,
+    silkscreen white, and status colours that always travel with an icon and words.
+    Spacing grid: 4 / 8 / 12 / 16 / 24 / 32. Radii: controls 4, surfaces 8.
+  -->
+
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <Color x:Key="BoardColor">#F4F6F5</Color>
+      <SolidColorBrush x:Key="BoardBrush" Color="#F4F6F5" />
+      <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="PanelHoverBrush" Color="#F7F9F8" />
+      <SolidColorBrush x:Key="InkBrush" Color="#18211E" />
+      <SolidColorBrush x:Key="MutedInkBrush" Color="#56625D" />
+      <SolidColorBrush x:Key="LineBrush" Color="#DCE3DF" />
+      <SolidColorBrush x:Key="AccentBrush" Color="#0B6E4F" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="UpdateBrush" Color="#8F5A00" />
+      <SolidColorBrush x:Key="UpdateFillBrush" Color="#B7791F" />
+      <SolidColorBrush x:Key="MissingBrush" Color="#B42318" />
+      <SolidColorBrush x:Key="PadBrush" Color="#C9D3CE" />
+      <SolidColorBrush x:Key="InfoBarBackgroundBrush" Color="#FFF4E0" />
+      <SolidColorBrush x:Key="InfoBarBorderBrush" Color="#E9C98F" />
+      <SolidColorBrush x:Key="ErrorBarBackgroundBrush" Color="#FDECEA" />
+      <SolidColorBrush x:Key="ErrorBarBorderBrush" Color="#F0B8B2" />
+      <SolidColorBrush x:Key="ScrimBrush" Color="#4018211E" />
+      <SolidColorBrush x:Key="SubtleHoverBrush" Color="#0F18211E" />
+      <SolidColorBrush x:Key="SubtlePressedBrush" Color="#1C18211E" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="BoardColor">#161E1B</Color>
+      <SolidColorBrush x:Key="BoardBrush" Color="#161E1B" />
+      <SolidColorBrush x:Key="PanelBrush" Color="#1E2824" />
+      <SolidColorBrush x:Key="PanelHoverBrush" Color="#232E2A" />
+      <SolidColorBrush x:Key="InkBrush" Color="#E6EDE9" />
+      <SolidColorBrush x:Key="MutedInkBrush" Color="#9DABA5" />
+      <SolidColorBrush x:Key="LineBrush" Color="#2F3B36" />
+      <SolidColorBrush x:Key="AccentBrush" Color="#5CC49A" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#0C2219" />
+      <SolidColorBrush x:Key="UpdateBrush" Color="#E3A84A" />
+      <SolidColorBrush x:Key="UpdateFillBrush" Color="#E3A84A" />
+      <SolidColorBrush x:Key="MissingBrush" Color="#F28B7F" />
+      <SolidColorBrush x:Key="PadBrush" Color="#3A4842" />
+      <SolidColorBrush x:Key="InfoBarBackgroundBrush" Color="#2E281A" />
+      <SolidColorBrush x:Key="InfoBarBorderBrush" Color="#5A4A27" />
+      <SolidColorBrush x:Key="ErrorBarBackgroundBrush" Color="#33201E" />
+      <SolidColorBrush x:Key="ErrorBarBorderBrush" Color="#6A3631" />
+      <SolidColorBrush x:Key="ScrimBrush" Color="#80000000" />
+      <SolidColorBrush x:Key="SubtleHoverBrush" Color="#14E6EDE9" />
+      <SolidColorBrush x:Key="SubtlePressedBrush" Color="#24E6EDE9" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <FontFamily x:Key="PlexSans">avares://DriverUltimator/Assets/Fonts#IBM Plex Sans</FontFamily>
+  <FontFamily x:Key="ContentControlThemeFontFamily">avares://DriverUltimator/Assets/Fonts#IBM Plex Sans</FontFamily>
+
+  <CornerRadius x:Key="ControlRadius">4</CornerRadius>
+  <CornerRadius x:Key="SurfaceRadius">8</CornerRadius>
+
+  <!-- Icons: 24 x 24 stroke paths, drawn with a 1.75 px round stroke. -->
+  <StreamGeometry x:Key="IconCheck">M5,12.5 L10,17.5 L19,7</StreamGeometry>
+  <StreamGeometry x:Key="IconUpdate">M12,19.5 L12,5 M6.5,10.5 L12,5 L17.5,10.5</StreamGeometry>
+  <StreamGeometry x:Key="IconMissing">M12,3.5 A8.5,8.5 0 1 1 11.99,3.5 Z M12,8 L12,12.5 M12,16 L12,16.2</StreamGeometry>
+  <StreamGeometry x:Key="IconNoDriver">M12,3.5 A8.5,8.5 0 1 1 11.99,3.5 Z M8,12 L16,12</StreamGeometry>
+  <StreamGeometry x:Key="IconFailed">M12,3.5 A8.5,8.5 0 1 1 11.99,3.5 Z M9,9 L15,15 M15,9 L9,15</StreamGeometry>
+  <StreamGeometry x:Key="IconRestart">M19.5,12 A7.5,7.5 0 1 1 16.8,6.2 M17.5,2.8 L17.2,6.6 L13.4,6.4</StreamGeometry>
+  <StreamGeometry x:Key="IconShield">M12,3 L19,5.8 L19,11.2 C19,15.6 16.1,19.1 12,20.8 C7.9,19.1 5,15.6 5,11.2 L5,5.8 Z M12,8.5 L12,12.5 M12,15.6 L12,15.8</StreamGeometry>
+  <StreamGeometry x:Key="IconAdjust">M4,7 L20,7 M4,17 L20,17 M9,4.5 L9,9.5 M15,14.5 L15,19.5</StreamGeometry>
+  <StreamGeometry x:Key="IconChevronDown">M7,10 L12,15 L17,10</StreamGeometry>
+  <StreamGeometry x:Key="IconChevronRight">M10,7 L15,12 L10,17</StreamGeometry>
+  <StreamGeometry x:Key="IconClose">M7,7 L17,17 M17,7 L7,17</StreamGeometry>
+  <StreamGeometry x:Key="IconOpen">M13.5,4.5 L19.5,4.5 L19.5,10.5 M19.5,4.5 L11.5,12.5 M17.5,14 L17.5,19.5 L4.5,19.5 L4.5,6.5 L10,6.5</StreamGeometry>
+  <StreamGeometry x:Key="IconSourceWarning">M12,4 L21,19.5 L3,19.5 Z M12,10 L12,14 M12,16.8 L12,17</StreamGeometry>
+</ResourceDictionary>

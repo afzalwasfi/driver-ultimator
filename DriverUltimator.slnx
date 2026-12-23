@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/DriverUltimator.App/DriverUltimator.App.csproj" />
     <Project Path="src/DriverUltimator.Core/DriverUltimator.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
