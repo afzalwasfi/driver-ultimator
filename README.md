@@ -197,7 +197,7 @@ driver-ultimator/
 ├── installer/                   Inno Setup script for the Windows installer
 ├── packaging/linux/             .deb and AppImage build script, desktop entry
 ├── assets/                      Icons
-├── docs/                        Screenshots
+├── docs/                        Screenshots, design notes (DESIGN.md), product notes (PRODUCT.md)
 ├── .github/workflows/           CI and release pipelines
 └── build.ps1                    Windows release build
 ```

@@ -4,7 +4,7 @@ Driver Ultimator is for people who want working drivers without risk. The interf
 
 ![Results, light](screenshot-light.png)
 
-## Palette
+## Colors
 
 One accent. Status colours always come with an icon and words.
 
@@ -23,7 +23,7 @@ Text colours meet WCAG AA on their backgrounds. Muted ink on the board is about 
 
 Fluent2 derives its accent fills by shifting HSL lightness and resolves them statically. The palette inputs in `App.axaml` (`#10A274` light, `#276C51` dark) are pre-compensated, so the rendered fills land exactly on the accent values above.
 
-## Type
+## Typography
 
 IBM Plex Sans (SIL OFL, bundled in Regular, Medium and SemiBold) is the only family. It comes from engineering and hardware documentation, and it stays legible at small sizes. Version numbers use tabular figures (`tnum`), not a monospace face.
 
@@ -37,7 +37,7 @@ IBM Plex Sans (SIL OFL, bundled in Regular, Medium and SemiBold) is the only fam
 | `strong` | | Medium | Device names, versions |
 | `caption` | 12 / 16 | Regular | Status, dates, notes |
 
-Font sizes are set only in `Styles/Controls.axaml`, never inline.
+Font sizes are set only in `src/DriverUltimator.App/Styles/Controls.axaml`, never inline.
 
 ## Spacing and shape
 
@@ -48,10 +48,28 @@ Font sizes are set only in `Styles/Controls.axaml`, never inline.
 - There are no drop shadows.
 - Rows are separated by hairlines in one panel, not chopped into cards.
 
+## Components
+
+Fluent2 controls, restyled in `src/DriverUltimator.App/Styles/Controls.axaml` and `Tokens.axaml`. No third-party UI library.
+
+| Component | Where | Rules |
+| --- | --- | --- |
+| Hero button (`Button.hero`) | The hero's actions, Find drivers' Search and Download | 40 px tall, 20 x 8 padding, Medium weight. At most one is accent at a time: the single primary action. |
+| Subtle button (`SubtleButton`) | Settings, row toggles, dismiss, model rows | No fill until hovered; hover and pressed use the subtle fills. Icon-only ones are 32 x 32 with a name and tooltip. |
+| Link button (`LinkButton`) | "All results", "Search for this PC", official pages | Accent text, no underline, 0.8 opacity on hover. |
+| Header tab (`NavButton`) | This PC, Find drivers | Muted ink; the current tab is ink with a 2 px accent rule under it. |
+| Result row | Scan results, install list, Find drivers lists | Hairline above, 16 x 12 padding, columns for name and status, version and date, then source or size. Never a card. |
+| Group heading | Inside the list panel | `subtitle` with a muted count; collapsible ones turn a chevron in 160 ms. |
+| Status icon (`StatusIcon`) | Rows, legend, sources | Icon plus words, never colour alone: check, up arrow, hollow circle with a mark, minus. |
+| Connector strip (`ConnectorStrip`) | Under the hero sentence | The one memorable element; see below. |
+| InfoBar (`Border.infobar`) | Error, administrator rights, restart confirm | 8 px radius, 1 px border, 16 x 12 padding, icon, bold line, plain sentence, one action. |
+| Progress | Hero (overall), rows (per driver) | 4 px bar on a visible track, so an indeterminate stage still reads as a bar. |
+| Settings pane | Right edge, 400 px | Slides in 24 px over 160 ms with a scrim; focus moves to its close button. |
+
 ## Layout
 
 ```
-[mark] Driver Ultimator   HP EliteBook 840 G5, Windows 11 Pro 24H2        Settings
+[mark] Driver Ultimator  This PC  Find drivers   HP EliteBook 840 G5, Windows 11 Pro 24H2  Settings
 [ InfoBar: error / administrator rights / restart confirm                        ]
 
 6 drivers need attention                               [Scan again] [Install 5 updates]
