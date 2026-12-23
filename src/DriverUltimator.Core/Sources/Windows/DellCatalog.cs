@@ -5,6 +5,7 @@ using System.Xml;
 using System.Xml.Linq;
 using DriverUltimator.Core.Matching;
 using DriverUltimator.Core.Models;
+using DriverUltimator.Core.Versioning;
 
 namespace DriverUltimator.Core.Sources.Windows;
 
@@ -31,6 +32,12 @@ internal sealed record DellOs(string OsCode, string Arch, string MajorVersion, s
 /// </summary>
 internal sealed record DellDevice(string? ComponentId, string InfType, IReadOnlyList<string> HardwareIds);
 
+/// <summary>
+/// A base driver INF of a DCH package: the version of the driver it installs (Device@version) and the
+/// devices it names, in the form the matching uses.
+/// </summary>
+internal sealed record DellDchDriver(string? Version, IReadOnlyList<DellPciInfo> Pci, IReadOnlyList<DellPnpInfo> Pnp);
+
 /// <summary>One SoftwareComponent of a Dell model catalog.</summary>
 internal sealed record DellComponent(
     string ReleaseId,
@@ -53,6 +60,9 @@ internal sealed record DellComponent(
     /// Every device the package lists, from SupportedDevices or, for DCH drivers, SupportedDCHDevices.
     /// </summary>
     public IReadOnlyList<DellDevice> Devices { get; init; } = [];
+
+    /// <summary>The base driver INFs of a DCH package; empty for older packages.</summary>
+    public IReadOnlyList<DellDchDriver> DchDrivers { get; init; } = [];
 }
 
 /// <summary>
@@ -154,27 +164,13 @@ internal static partial class DellCatalog
 
         // Older packages list their devices in SupportedDevices, DCH drivers in SupportedDCHDevices. Of a DCH
         // driver only the base driver INFs are matched to devices, not its extension or software component INFs.
-        var matched = Child(c, "SupportedDCHDevices")?.Elements()
+        var dchDrivers = Child(c, "SupportedDCHDevices")?.Elements()
             .Where(d => d.Name.LocalName == "Device" && string.Equals(Attr(d, "infType") ?? "base", "base", StringComparison.OrdinalIgnoreCase))
+            .Select(d => new DellDchDriver(Attr(d, "version"), PciOf(d), PnpOf(d)))
             .ToList() ?? [];
-        if (Child(c, "SupportedDevices") is { } devices)
-        {
-            matched.Add(devices);
-        }
-
-        var pci = matched.SelectMany(d => d.Descendants()).Where(e => e.Name.LocalName == "PCIInfo")
-            .Select(p => new DellPciInfo(
-                Attr(p, "vendorID") ?? string.Empty,
-                Attr(p, "deviceID") ?? string.Empty,
-                Attr(p, "subVendorID"),
-                Attr(p, "subDeviceID")))
-            .Where(p => p.VendorId.Length > 0 && p.DeviceId.Length > 0)
-            .ToList();
-        var pnp = matched.SelectMany(d => d.Descendants()).Where(e => e.Name.LocalName == "PnPInfo")
-            .Select(p => new DellPnpInfo(Child(p, "PNPID")?.Value.Trim() ?? string.Empty, Child(p, "PnPProductID")?.Value.Trim() ?? string.Empty))
-            .Where(p => p.PnpId.Length > 0 && p.ProductId.Length > 0)
-            .Concat(matched.SelectMany(d => d.Descendants()).Where(e => e.Name.LocalName == "Generic").Select(g => PnpOfGeneric(g.Value)).OfType<DellPnpInfo>())
-            .ToList();
+        var devices = Child(c, "SupportedDevices");
+        var pci = (devices is null ? [] : PciOf(devices)).Concat(dchDrivers.SelectMany(d => d.Pci)).ToList();
+        var pnp = (devices is null ? [] : PnpOf(devices)).Concat(dchDrivers.SelectMany(d => d.Pnp)).ToList();
         var os = Child(c, "SupportedOperatingSystems")?.Elements().Where(e => e.Name.LocalName == "OperatingSystem")
             .Select(o => new DellOs(Attr(o, "osCode") ?? string.Empty, Attr(o, "osArch") ?? string.Empty, Attr(o, "majorVersion") ?? string.Empty, Display(o) ?? string.Empty))
             .ToList() ?? [];
@@ -197,8 +193,26 @@ internal static partial class DellCatalog
             WindowsCatalogHelpers.TryUri((string?)Child(c, "ImportantInfo")?.Attribute("URL")))
         {
             Devices = ParseDevices(c),
+            DchDrivers = dchDrivers,
         };
     }
+
+    private static List<DellPciInfo> PciOf(XElement devices) =>
+        devices.Descendants().Where(e => e.Name.LocalName == "PCIInfo")
+            .Select(p => new DellPciInfo(
+                Attr(p, "vendorID") ?? string.Empty,
+                Attr(p, "deviceID") ?? string.Empty,
+                Attr(p, "subVendorID"),
+                Attr(p, "subDeviceID")))
+            .Where(p => p.VendorId.Length > 0 && p.DeviceId.Length > 0)
+            .ToList();
+
+    private static List<DellPnpInfo> PnpOf(XElement devices) =>
+        devices.Descendants().Where(e => e.Name.LocalName == "PnPInfo")
+            .Select(p => new DellPnpInfo(Child(p, "PNPID")?.Value.Trim() ?? string.Empty, Child(p, "PnPProductID")?.Value.Trim() ?? string.Empty))
+            .Where(p => p.PnpId.Length > 0 && p.ProductId.Length > 0)
+            .Concat(devices.Descendants().Where(e => e.Name.LocalName == "Generic").Select(g => PnpOfGeneric(g.Value)).OfType<DellPnpInfo>())
+            .ToList();
 
     /// <summary>
     /// Whether the component is offered on this system: a driver, BIOS or firmware whose OS list has a
@@ -231,25 +245,28 @@ internal static partial class DellCatalog
             IsWindows11Entry(os) == windows11);
 
     /// <summary>True when the component names one of the device's PCI or PnP IDs.</summary>
-    public static bool Matches(DellComponent c, ParsedDevice device)
-    {
-        foreach (var (raw, parsed) in device.Ids)
-        {
-            if (parsed is not null && string.Equals(parsed.Bus, "PCI", StringComparison.Ordinal) && c.Pci.Any(p => PciMatches(p, parsed)))
-            {
-                return true;
-            }
+    public static bool Matches(DellComponent c, ParsedDevice device) => Matches(c.Pci, c.Pnp, device);
 
-            if (c.Pnp.Any(p => PnpMatches(p, raw, parsed)))
-            {
-                return true;
-            }
-        }
+    /// <summary>
+    /// The version of the driver a DCH package installs for the device: the version of the base driver INF
+    /// that names the device, the highest when several do. A DCH package's own version often numbers the
+    /// whole bundle instead (Killer Wi-Fi Controller Driver 40.26.403.22335 installs the 24.40.0.4 driver), so
+    /// comparing it with the installed driver would offer the package forever. Null when no versioned base
+    /// INF names the device, which includes every package from before DCH drivers; the package version is
+    /// then compared, as it always was for those.
+    /// </summary>
+    public static string? DriverVersionFor(DellComponent c, ParsedDevice device) =>
+        c.DchDrivers
+            .Where(d => d.Version is not null && Matches(d.Pci, d.Pnp, device))
+            .Select(d => d.Version!)
+            .OrderByDescending(DriverVersion.ParseOrNull, Comparer<DriverVersion?>.Create(WindowsCatalogHelpers.CompareVersions))
+            .FirstOrDefault();
 
-        return false;
-    }
-
-    public static DriverOffer ToOffer(DellComponent c, string? instanceId, string sourceId, string sourceName)
+    /// <summary>
+    /// The offer for <paramref name="c"/>. <paramref name="driverVersion"/>, when given, is what the offer is
+    /// compared by (with the installed driver and with other offers); the package version is still shown.
+    /// </summary>
+    public static DriverOffer ToOffer(DellComponent c, string? instanceId, string sourceId, string sourceName, string? driverVersion = null)
     {
         var url = new Uri("https://downloads.dell.com/" + c.Path.TrimStart('/'));
         var firmware = !string.Equals(c.ComponentType, "DRVR", StringComparison.OrdinalIgnoreCase);
@@ -259,6 +276,7 @@ internal static partial class DellCatalog
             SourceName = sourceName,
             Title = c.Name,
             Version = c.VendorVersion,
+            ComparableVersion = driverVersion,
             ReleaseDate = c.ReleaseDate,
             DeviceInstanceId = instanceId,
             Category = string.IsNullOrWhiteSpace(c.Category) ? (firmware ? "Firmware" : "Driver") : c.Category,
@@ -285,6 +303,24 @@ internal static partial class DellCatalog
 
     internal static DateOnly? ParseReleaseDate(string? text) =>
         WindowsCatalogHelpers.ParseDate(text?.Replace(",", ", ", StringComparison.Ordinal).Replace(",  ", ", ", StringComparison.Ordinal), "MMMM d, yyyy");
+
+    private static bool Matches(IReadOnlyList<DellPciInfo> pci, IReadOnlyList<DellPnpInfo> pnp, ParsedDevice device)
+    {
+        foreach (var (raw, parsed) in device.Ids)
+        {
+            if (parsed is not null && string.Equals(parsed.Bus, "PCI", StringComparison.Ordinal) && pci.Any(p => PciMatches(p, parsed)))
+            {
+                return true;
+            }
+
+            if (pnp.Any(p => PnpMatches(p, raw, parsed)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static bool IsWindows11Entry(DellOs os) =>
         os.OsCode.StartsWith("W21", StringComparison.OrdinalIgnoreCase) ||
