@@ -221,6 +221,34 @@ public sealed class HttpDownloaderTests : IDisposable
         Assert.Equal(1, handler.Calls);
     }
 
+    [Fact]
+    public async Task Cancelling_mid_download_leaves_no_partial_file()
+    {
+        using var cts = new CancellationTokenSource();
+        var handler = new FakeHandler(_ => FakeHandler.WithStream(new CancellingStream(Payload, cancelAfter: 50_000, cts), Payload.Length));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Downloader(handler).DownloadAsync(Spec(sha256: Sha256(Payload)), _dir, null, cts.Token));
+
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public async Task Cancelling_while_waiting_to_retry_leaves_no_partial_file()
+    {
+        using var cts = new CancellationTokenSource();
+        var handler = new FakeHandler(_ => FakeHandler.WithStream(new FailingStream(Payload, failAfter: 50_000), Payload.Length));
+        var downloader = new HttpDownloader(new HttpClient(handler), NullAppLog.Instance, TimeSpan.FromSeconds(30), _ =>
+        {
+            cts.Cancel();
+            return TimeSpan.FromSeconds(30);
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => downloader.DownloadAsync(Spec(sha256: Sha256(Payload)), _dir, null, cts.Token));
+
+        Assert.Equal(1, handler.Calls);
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
     /// <summary>Reports synchronously, unlike <see cref="Progress{T}"/>, so tests can assert on the last value.</summary>
     private sealed class SyncProgress<T>(Action<T> report) : IProgress<T>
     {
@@ -259,6 +287,21 @@ public sealed class HttpDownloaderTests : IDisposable
             }
 
             return await base.ReadAsync(buffer[..Math.Min(buffer.Length, failAfter - (int)Position)], cancellationToken);
+        }
+    }
+
+    /// <summary>Delivers <paramref name="cancelAfter"/> bytes, then cancels the caller's token and waits for it.</summary>
+    private sealed class CancellingStream(byte[] data, int cancelAfter, CancellationTokenSource cts) : MemoryStream(data)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Position >= cancelAfter)
+            {
+                await cts.CancelAsync();
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            return await base.ReadAsync(buffer[..Math.Min(buffer.Length, cancelAfter - (int)Position)], cancellationToken);
         }
     }
 

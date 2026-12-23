@@ -103,48 +103,51 @@ public sealed class HttpDownloader : IDownloader
         }
 
         var partial = destination + ".part";
-        for (var attempt = 0; ; attempt++)
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            try
+            for (var attempt = 0; ; attempt++)
             {
-                var actualHash = await DownloadOnceAsync(spec, partial, expected, progress, ct).ConfigureAwait(false);
-                if (expected is not null && !expected.Matches(actualHash))
+                ct.ThrowIfCancellationRequested();
+                try
                 {
-                    TryDelete(partial);
-                    throw new InvalidDataException(
-                        $"The downloaded file {spec.FileName} is damaged or not the expected file: its {expected.Name} is {actualHash} " +
-                        $"but the vendor's catalog says {expected.Hex}. It was deleted. Try again later, and if this keeps happening the vendor may have replaced the file.");
-                }
+                    var actualHash = await DownloadOnceAsync(spec, partial, expected, progress, ct).ConfigureAwait(false);
+                    if (expected is not null && !expected.Matches(actualHash))
+                    {
+                        throw new InvalidDataException(
+                            $"The downloaded file {spec.FileName} is damaged or not the expected file: its {expected.Name} is {actualHash} " +
+                            $"but the vendor's catalog says {expected.Hex}. It was deleted. Try again later, and if this keeps happening the vendor may have replaced the file.");
+                    }
 
-                File.Move(partial, destination, overwrite: true);
-                _log.Info(expected is null
-                    ? $"Downloaded {spec.FileName} (no hash was published to check it against)."
-                    : $"Downloaded {spec.FileName}; {expected.Name} verified.");
-                return destination;
-            }
-            catch (Exception ex) when (attempt < MaxRetries && IsTransient(ex, ct))
-            {
-                var delay = _backoff(attempt + 1);
-                _log.Warn($"Download of {spec.FileName} failed ({ex.Message}). Retrying in {delay.TotalSeconds:0} s (retry {attempt + 1} of {MaxRetries}).");
-                await Task.Delay(delay, ct).ConfigureAwait(false);
-                if (_waitForNetwork is not null)
+                    File.Move(partial, destination, overwrite: true);
+                    _log.Info(expected is null
+                        ? $"Downloaded {spec.FileName} (no hash was published to check it against)."
+                        : $"Downloaded {spec.FileName}; {expected.Name} verified.");
+                    return destination;
+                }
+                catch (Exception ex) when (attempt < MaxRetries && IsTransient(ex, ct))
                 {
-                    await _waitForNetwork(spec.Url.Host, ct).ConfigureAwait(false);
+                    var delay = _backoff(attempt + 1);
+                    _log.Warn($"Download of {spec.FileName} failed ({ex.Message}). Retrying in {delay.TotalSeconds:0} s (retry {attempt + 1} of {MaxRetries}).");
+                    await Task.Delay(delay, ct).ConfigureAwait(false);
+                    if (_waitForNetwork is not null)
+                    {
+                        await _waitForNetwork(spec.Url.Host, ct).ConfigureAwait(false);
+                    }
+                }
+                catch (Exception ex) when (IsTransient(ex, ct))
+                {
+                    throw new IOException(
+                        $"Could not download {spec.FileName} after {MaxRetries + 1} attempts: {ex.Message} Check your internet connection and try again.",
+                        ex);
                 }
             }
-            catch (Exception ex) when (IsTransient(ex, ct))
-            {
-                TryDelete(partial);
-                throw new IOException(
-                    $"Could not download {spec.FileName} after {MaxRetries + 1} attempts: {ex.Message} Check your internet connection and try again.",
-                    ex);
-            }
-            catch (Exception) when (!ct.IsCancellationRequested)
-            {
-                TryDelete(partial);
-                throw;
-            }
+        }
+        catch
+        {
+            // Every way out except success, cancellation included, removes the unverified bytes, so a
+            // folder the user chose to save into never ends up holding a half-downloaded package.
+            TryDelete(partial);
+            throw;
         }
     }
 
