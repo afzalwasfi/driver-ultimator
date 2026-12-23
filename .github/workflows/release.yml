@@ -52,7 +52,7 @@ jobs:
           global-json-file: global.json
 
       - name: Ensure Inno Setup
-        shell: pwsh
+        shell: powershell
         run: |
           # Inno Setup 6 is preinstalled on the windows-latest image. Install it only if it is missing.
           $known = @(
@@ -66,8 +66,9 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
+      # Windows PowerShell 5.1, the same shell build.ps1 is tested with locally.
       - name: Build installer and portable zip
-        shell: pwsh
+        shell: powershell
         run: ./build.ps1 -Version '${{ needs.version.outputs.version }}'
 
       - name: Upload Windows packages
