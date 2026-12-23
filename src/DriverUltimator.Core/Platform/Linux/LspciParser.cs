@@ -124,8 +124,9 @@ internal static partial class LspciParser
                 SubVendorName = svendor.Name,
                 SubVendorId = svendor.Id,
                 SubDeviceId = sdevice.Id,
-                Revision = Hex2(Get("Rev")),
-                ProgIf = Hex2(Get("ProgIf")),
+                // lspci leaves out Rev and ProgIf when they are zero; sysfs and Windows still show REV_00.
+                Revision = Hex2(Get("Rev")) ?? "00",
+                ProgIf = Hex2(Get("ProgIf")) ?? "00",
                 Driver = string.IsNullOrWhiteSpace(Get("Driver")) ? null : Get("Driver"),
                 Modules = [.. fields.Where(f => f.Tag == "Module" && f.Value.Length > 0).Select(f => f.Value)],
             });

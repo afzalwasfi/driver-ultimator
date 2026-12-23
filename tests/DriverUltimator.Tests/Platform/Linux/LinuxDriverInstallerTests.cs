@@ -87,6 +87,19 @@ public class LinuxDriverInstallerTests
         Assert.True(result.RebootRequired);
     }
 
+    [Fact]
+    public async Task Arch_full_update_with_a_kernel_needs_a_restart()
+    {
+        var fs = Tools().Tool("/usr/bin/pacman");
+        var source = new DriverUltimator.Core.Sources.Linux.PackageManagerSource(new FakeProcessRunner(), new ListLog(), new ToolLocator(fs, null));
+        var offer = source.ArchFullUpdateOffer([new("linux", "6.12.4.arch1-1", "6.12.1.arch1-1")]);
+        var runner = new FakeProcessRunner().On("pkexec /usr/bin/pacman -Syu --noconfirm", "ok");
+
+        var result = await InstallAsync(Installer(runner, fs), offer);
+
+        Assert.Equal(InstallStage.SucceededRebootRequired, result.Stage);
+    }
+
     [Theory]
     [InlineData(126, "password prompt was closed")]
     [InlineData(127, "permission was not granted")]

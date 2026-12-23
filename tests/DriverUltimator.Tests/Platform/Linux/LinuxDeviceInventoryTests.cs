@@ -74,7 +74,9 @@ public class LinuxDeviceInventoryTests
         Assert.Equal("i915", gpu.DriverName);
         Assert.Equal(Kernel, gpu.DriverVersion);
         Assert.Equal(DeviceState.Ok, gpu.State);
-        Assert.Equal(@"PCI\VEN_8086&DEV_3E9B&SUBSYS_84DA103C", gpu.HardwareIds[0]);
+        // lspci omits "Rev:" when it is zero; the ID still carries REV_00 like sysfs and Windows.
+        Assert.Equal(@"PCI\VEN_8086&DEV_3E9B&SUBSYS_84DA103C&REV_00", gpu.HardwareIds[0]);
+        Assert.Equal(@"PCI\VEN_8086&DEV_3E9B&SUBSYS_84DA103C", gpu.HardwareIds[1]);
         Assert.Contains(@"PCI\VEN_8086&DEV_3E9B&CC_030000", gpu.HardwareIds);
         Assert.Contains(@"PCI\VEN_8086&DEV_3E9B", gpu.CompatibleIds);
     }
@@ -248,6 +250,7 @@ public class LinuxDeviceInventoryTests
     [InlineData("0600", true)]
     [InlineData("0601", true)]
     [InlineData("0500", true)]
+    [InlineData("0c80", true)]
     [InlineData("0280", false)]
     [InlineData("0300", false)]
     [InlineData("0c05", false)]

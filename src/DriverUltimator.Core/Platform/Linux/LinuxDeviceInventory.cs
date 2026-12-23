@@ -18,6 +18,7 @@ public sealed class LinuxDeviceInventory : IDeviceInventory
     private readonly IProcessRunner _runner;
     private readonly IAppLog _log;
     private readonly ILinuxFileSystem _fs;
+    private readonly ToolLocator _tools;
     private readonly Dictionary<string, string?> _moduleVersions = new(StringComparer.Ordinal);
 
     /// <param name="runner">Runs lspci, lsusb and modinfo.</param>
@@ -33,7 +34,11 @@ public sealed class LinuxDeviceInventory : IDeviceInventory
         _runner = runner;
         _log = log;
         _fs = fs;
+        _tools = ToolLocator.ForRoot(fs);
     }
+
+    /// <summary>Absolute path when found: modinfo lives in /usr/sbin or /sbin, which is often not on a user's PATH.</summary>
+    private string Tool(string name) => _tools.Find(name) ?? name;
 
     public async Task<IReadOnlyList<DeviceInfo>> GetDevicesAsync(CancellationToken ct)
     {
@@ -60,7 +65,7 @@ public sealed class LinuxDeviceInventory : IDeviceInventory
 
     private async Task<IReadOnlyList<PciRecord>> ReadPciAsync(CancellationToken ct)
     {
-        var result = await _runner.TryRunAsync("lspci", ["-vmmnnk", "-D"], ToolTimeout, ct).ConfigureAwait(false);
+        var result = await _runner.TryRunAsync(Tool("lspci"),["-vmmnnk", "-D"], ToolTimeout, ct).ConfigureAwait(false);
         if (result is null)
         {
             _log.Warn("lspci is not installed, so PCI devices are read from sysfs and will have no names. Install pciutils for better results.");
@@ -161,7 +166,7 @@ public sealed class LinuxDeviceInventory : IDeviceInventory
 
     private async Task<Dictionary<(int Bus, int Device), string>> ReadUsbNamesAsync(CancellationToken ct)
     {
-        var result = await _runner.TryRunAsync("lsusb", [], ToolTimeout, ct).ConfigureAwait(false);
+        var result = await _runner.TryRunAsync(Tool("lsusb"),[], ToolTimeout, ct).ConfigureAwait(false);
         if (result is not { ExitCode: 0 })
         {
             _log.Info("lsusb is not available, so USB devices are named from sysfs only.");
@@ -181,7 +186,7 @@ public sealed class LinuxDeviceInventory : IDeviceInventory
         {
             if (!_moduleVersions.TryGetValue(module, out var version))
             {
-                var result = await _runner.TryRunAsync("modinfo", ["-F", "version", module], ToolTimeout, ct).ConfigureAwait(false);
+                var result = await _runner.TryRunAsync(Tool("modinfo"),["-F", "version", module], ToolTimeout, ct).ConfigureAwait(false);
                 var text = result is { ExitCode: 0 } ? result.StandardOutput.Trim() : null;
                 version = string.IsNullOrEmpty(text) ? null : ProcessRunnerExtensions.SplitLines(text)[0].Trim();
                 _moduleVersions[module] = version;

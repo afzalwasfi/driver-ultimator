@@ -97,6 +97,7 @@ public class PackageManagerSourceTests
         Assert.Equal(["pacman", "-Syu", "--noconfirm"], offer.Install.Command);
         Assert.Equal("6.12.4.arch1-1", offer.Version);
         Assert.True(offer.MayRequireReboot);
+        Assert.Equal(DriverPackageMatcher.KernelCategory, offer.Category);
         Assert.Contains("partial upgrade", offer.Description, StringComparison.Ordinal);
         Assert.Contains("mesa 1:24.3.1-1", offer.Description, StringComparison.Ordinal);
         Assert.DoesNotContain("firefox", offer.Description, StringComparison.Ordinal);

@@ -104,6 +104,7 @@ public sealed class PackageManagerSource : IDriverSource
     internal DriverOffer ArchFullUpdateOffer(IReadOnlyList<UpgradablePackage> drivers)
     {
         var list = string.Join(", ", drivers.Select(p => $"{p.Name} {p.NewVersion}"));
+        var includesKernel = drivers.Any(p => DriverPackageMatcher.IsKernelPackage(p.Name));
         return new DriverOffer
         {
             SourceId = Id,
@@ -111,11 +112,12 @@ public sealed class PackageManagerSource : IDriverSource
             Title = "Full system update",
             Version = drivers.FirstOrDefault(p => DriverPackageMatcher.IsKernelPackage(p.Name))?.NewVersion ?? drivers[0].NewVersion,
             NewerThanInstalled = true,
-            Category = "System",
+            // A kernel in the batch means the installer must ask for a restart.
+            Category = includesKernel ? DriverPackageMatcher.KernelCategory : "System",
             Description = "Arch Linux does not support updating only some packages (a partial upgrade can leave the system unable to start), "
                 + "so this runs a full system update with pacman -Syu. It includes these driver packages: " + list + ".",
             Install = new InstallSpec { Method = InstallMethod.LinuxCommand, Command = ["pacman", "-Syu", "--noconfirm"] },
-            MayRequireReboot = drivers.Any(p => DriverPackageMatcher.IsKernelPackage(p.Name) || DriverPackageMatcher.IsMicrocodePackage(p.Name)),
+            MayRequireReboot = includesKernel || drivers.Any(p => DriverPackageMatcher.IsMicrocodePackage(p.Name)),
         };
     }
 

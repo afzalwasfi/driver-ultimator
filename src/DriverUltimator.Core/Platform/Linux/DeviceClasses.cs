@@ -9,7 +9,8 @@ internal static class DeviceClasses
     /// <summary>
     /// PCI classes (base + subclass) that commonly have no driver bound on a healthy Linux system:
     /// host bridges, ISA/LPC and PCI-to-PCI bridges, RAM and memory controllers, interrupt/DMA/timer/RTC/IOMMU
-    /// and "other" system peripherals, performance counters, instrumentation and unassigned functions.
+    /// and "other" system peripherals, "other" serial bus controllers (such as the PCH SPI flash controller),
+    /// signal processing and performance counters, instrumentation and unassigned functions.
     /// Kept wide on purpose: a false "driver missing" alarm does more harm than a missed one.
     /// </summary>
     private static readonly HashSet<string> DriverlessPciClasses = new(StringComparer.OrdinalIgnoreCase)
@@ -18,6 +19,7 @@ internal static class DeviceClasses
         "0500", "0501", "0580",
         "0600", "0601", "0602", "0603", "0604", "0605", "0606", "0607", "0608", "0609", "060A", "0680",
         "0800", "0801", "0802", "0803", "0804", "0806", "0807", "0880",
+        "0C80",
         "1101", "1180",
         "1300", "1301", "1302", "1303", "1304", "1380",
         "FF00",
