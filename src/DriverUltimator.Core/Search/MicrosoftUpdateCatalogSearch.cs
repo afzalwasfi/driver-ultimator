@@ -7,10 +7,9 @@ namespace DriverUltimator.Core.Search;
 
 /// <summary>One driver package of a catalog search: the rows Microsoft lists for it, once per Windows target.</summary>
 /// <param name="Row">The row whose update ID is used for the download and the details page.</param>
-/// <param name="Rows">Every row of the package on the results page.</param>
 /// <param name="Targets">The Windows versions it is for, in words.</param>
 /// <param name="FitsWindows10Or11">True when it names a Windows 10 or 11 client target and is not an ARM64 build.</param>
-internal sealed record MuCatalogPackage(MuCatalogRow Row, IReadOnlyList<MuCatalogRow> Rows, string Targets, bool FitsWindows10Or11);
+internal sealed record MuCatalogPackage(MuCatalogRow Row, string Targets, bool FitsWindows10Or11);
 
 /// <summary>
 /// Free-text driver search on the Microsoft Update Catalog (https://catalog.update.microsoft.com). Names such as
@@ -116,7 +115,7 @@ public sealed class MicrosoftUpdateCatalogSearch : IDriverSearch
             .First().Row;
         var description = targets.Count > 0 ? "For " + MuCatalogOsRule.Describe(targets) : row.Products;
         var isArm = row.Title.Contains("arm64", StringComparison.OrdinalIgnoreCase);
-        return new MuCatalogPackage(row, rows, description, targets.Count > 0 && !isArm);
+        return new MuCatalogPackage(row, description, targets.Count > 0 && !isArm);
     }
 
     /// <summary>One search. Failures and timeouts throw <see cref="HttpRequestException"/> with a readable message.</summary>

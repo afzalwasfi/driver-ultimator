@@ -33,7 +33,6 @@ public class MicrosoftUpdateCatalogSearchTests
 
         Assert.Equal([Windows11Build, Windows10Build, OlderBuild], packages.Select(p => p.Row.UpdateId));
         Assert.Equal(["24.70.0.3", "24.70.0.3", "24.50.0.4"], packages.Select(p => p.Row.Version));
-        Assert.All(packages, p => Assert.Equal(2, p.Rows.Count));
         Assert.Equal("For Windows 11, version 22H2 and later", packages[0].Targets);
         Assert.Equal("For Windows 10, version 2004 and later; Windows 11, version 22H2 and later", packages[1].Targets);
     }
