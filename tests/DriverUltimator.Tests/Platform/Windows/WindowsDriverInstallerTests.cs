@@ -117,6 +117,27 @@ public sealed class WindowsDriverInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task Hp_softpaq_extract_exit_1168_with_files_still_installs()
+    {
+        // Real HP SoftPaqs (e.g. sp142678) unpack fine but exit with 1168 in extract-only mode.
+        var file = Downloaded("sp142678.exe");
+        _runner.ExitCodes.Enqueue(1168);
+        _runner.ExitCodes.Enqueue(0);
+        _runner.OnRun = call =>
+        {
+            if (call.FileName == file)
+            {
+                File.WriteAllText(Path.Combine(call.Arguments[3], "InstallCmdWrapper.exe"), "x");
+            }
+        };
+
+        var result = await InstallAsync(new InstallSpec { Method = InstallMethod.HpSoftPaq, Arguments = "\"InstallCmdWrapper.exe\"" }, file);
+
+        Assert.Equal(InstallStage.Succeeded, result.Stage);
+        Assert.Equal(2, _runner.Calls.Count);
+    }
+
+    [Fact]
     public async Task Hp_softpaq_with_missing_install_program_fails_clearly()
     {
         var file = Downloaded("sp99999.exe");

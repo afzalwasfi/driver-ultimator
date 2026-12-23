@@ -128,6 +128,17 @@ public class InstallCommandsTests
 public class InstallExitCodesTests
 {
     [Theory]
+    [InlineData(0, true, true)]
+    [InlineData(1168, true, true)] // Real HP SoftPaqs return 1168 after a successful extract-only run.
+    [InlineData(1168, false, false)]
+    [InlineData(0, false, false)]
+    [InlineData(2, true, false)]
+    public void Hp_extract_success_needs_files_and_a_known_exit_code(int exit, bool files, bool expected)
+    {
+        Assert.Equal(expected, InstallExitCodes.IsHpExtractSuccess(exit, files));
+    }
+
+    [Theory]
     [InlineData(0, InstallStage.Succeeded)]
     [InlineData(3010, InstallStage.SucceededRebootRequired)]
     [InlineData(1, InstallStage.Failed)]

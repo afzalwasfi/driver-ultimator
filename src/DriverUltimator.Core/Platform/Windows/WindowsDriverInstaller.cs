@@ -121,7 +121,7 @@ public sealed class WindowsDriverInstaller : IDriverInstaller
 
         var extractDir = FreshDirectory(Path.Combine(workDirectory, "softpaq"));
         var extractExit = await run.ExecAsync(file, InstallCommands.HpExtractArguments(extractDir), Path.GetDirectoryName(file), "Unpacking the HP SoftPaq").ConfigureAwait(false);
-        if (extractExit != 0 || !Directory.EnumerateFileSystemEntries(extractDir).Any())
+        if (!InstallExitCodes.IsHpExtractSuccess(extractExit, Directory.EnumerateFileSystemEntries(extractDir).Any()))
         {
             return Fail(run.Offer, extractExit, $"The HP SoftPaq could not be unpacked (exit code {extractExit.ToString(CultureInfo.InvariantCulture)}). Delete it and download it again.");
         }

@@ -163,6 +163,19 @@ internal static class InstallExitCodes
     public const int RebootRequired = 3010;
     public const int RebootInitiated = 1641;
 
+    /// <summary>
+    /// ERROR_NOT_FOUND. HP SoftPaqs return it after a successful extract-only run (-e), because no
+    /// install step ran. Seen on real SoftPaqs (e.g. sp142678): files unpacked, exit code 1168.
+    /// </summary>
+    public const int HpExtractOnlyDone = 1168;
+
+    /// <summary>
+    /// Whether an HP SoftPaq extract worked. The files on disk are the real signal: HP's
+    /// extractor returns 0 or 1168 on success, and anything else with files present is suspect.
+    /// </summary>
+    public static bool IsHpExtractSuccess(int exitCode, bool filesExtracted) =>
+        filesExtracted && exitCode is 0 or HpExtractOnlyDone;
+
     /// <summary>Reboot codes win over success codes; 0 is always success.</summary>
     public static InstallStage Map(int exitCode, IReadOnlyList<int> successCodes, IReadOnlyList<int> rebootCodes)
     {
