@@ -7,9 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-23
+
 ### Added
 
 - **Find drivers** (Windows): a new page to search for drivers by PC model or model number (HP, Dell and Lenovo catalogs) or by device name or hardware ID (Microsoft Update Catalog), and save the official packages to a folder. **Search for this PC** finds your own model and its Windows version. Saved packages get the same checksum and signature checks as an install, and nothing is installed.
+- The header has two tabs, **This PC** and **Find drivers**. Esc leaves Find drivers.
+
+### Fixed
+
+- A scan and a search that need the same vendor catalog at the same moment now download it once instead of colliding.
 
 ## [1.0.3] - 2026-12-23
 
@@ -50,7 +57,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows installer, Windows portable zip, Linux `.deb` package and AppImage, with SHA-256 checksums.
 - CI on Windows and Linux, and an automated release workflow.
 
-[Unreleased]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.3...v1.1.0
 [1.0.3]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/afzalwasfi/driver-ultimator/compare/v1.0.0...v1.0.1

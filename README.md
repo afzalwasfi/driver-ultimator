@@ -51,7 +51,7 @@ chmod +x DriverUltimator-<version>-x86_64.AppImage
 
 - **Finds missing drivers:** devices with no driver, or running on a generic Windows fallback driver.
 - **Finds outdated drivers:** compares each installed driver with the newest version every official source offers, and picks the newest one.
-- **Find drivers for any PC or device (Windows):** search an HP, Dell or Lenovo model by name or number, or any device by name or hardware ID, and save the official packages to a folder. Handy before reinstalling Windows, or for a PC that isn't online.
+- **Find drivers for any PC or device (Windows):** search an HP, Dell or Lenovo ThinkPad, ThinkCentre or ThinkStation model by name or number, or any device by name or hardware ID, and save the official packages to a folder. Handy before reinstalling Windows, or for a PC that isn't online.
 - **Official sources only:** manufacturer catalogs, NVIDIA, the Microsoft Update Catalog, fwupd/LVFS and your distribution's packages. Never third-party driver-pack sites.
 - **Verified before install:** vendor checksums and, on Windows, the Authenticode signer of every installer.
 - **Safe by default:** creates a restore point first, never pre-selects firmware or BIOS updates, and one failed install doesn't stop the rest.
