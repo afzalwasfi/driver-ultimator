@@ -34,7 +34,7 @@ internal static partial class MuCatalogDownloadDialog
         var fileName = Field(html, "fileName");
         return new MuCatalogDownload(
             uri,
-            string.IsNullOrWhiteSpace(fileName) ? WindowsHttp.FileNameOf(uri) : fileName,
+            string.IsNullOrWhiteSpace(fileName) ? WindowsHttp.FileNameOf(uri) : WindowsHttp.SafeFileName(fileName),
             Base64ToHex(Field(html, "digest")),
             Base64ToHex(Field(html, "sha256")));
     }

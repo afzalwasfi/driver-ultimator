@@ -38,7 +38,7 @@ public class LenovoCatalogTests
         Assert.Equal("n2hdr35w", p.Id);
         Assert.Equal("Intel Graphics Driver - 10 (1709 or Later)/11 (21H2 or Later)", p.Title);
         Assert.Equal("30.0.101.1338", p.Version);
-        Assert.Equal("30.0.101.1338", p.DriverVersion); // from DetectInstall, not the "0.1^" in SeverityOverride
+        Assert.Equal("30.0.101.1338", Assert.Single(p.DriverBlocks).Version); // from DetectInstall, not the "0.1^" in SeverityOverride
         Assert.Contains(@"PCI\VEN_8086&DEV_9B41&SUBSYS_229217AA", p.HardwareIds);
         Assert.Equal(8, p.HardwareIds.Count);
         Assert.Equal("n2hdr35w.exe /VERYSILENT /DIR=%PACKAGEPATH% /EXTRACT=\"YES\"", p.ExtractCommand);
@@ -49,15 +49,32 @@ public class LenovoCatalogTests
     }
 
     [Fact]
+    public void Nested_driver_blocks_give_each_device_its_own_version()
+    {
+        var url = new Uri("https://download.lenovo.com/pccbbs/mobiles/dislink1012875_2_.xml");
+        var p = LenovoCatalog.ParsePackage(XDocument.Parse(Fixture.Read("windows", "lenovo-dislink1012875_2_.xml")), url);
+        var video = new ParsedDevice(TestSystems.Device("video", @"USB\VID_17E9&PID_4340&REV_3101&MI_00", @"USB\VID_17E9&PID_4340&MI_00"));
+        var audio = new ParsedDevice(TestSystems.Device("audio", @"USB\VID_17E9&PID_4340&REV_3101&MI_02", @"USB\VID_17E9&PID_4340&MI_02"));
+
+        Assert.Equal(3, p.DriverBlocks.Count);
+        Assert.Equal(2, LenovoCatalog.MatchingDevices(p, [video, audio]).Count());
+        Assert.Equal("10.1.2875.0", LenovoCatalog.DriverVersionFor(p, video));
+        Assert.Equal("10.1.2855.0", LenovoCatalog.DriverVersionFor(p, audio));
+        Assert.Equal("10.1.2855.0", LenovoCatalog.ToOffer(p, "Display and Video Graphics", audio, "lenovo", "Lenovo")!.ComparableVersion);
+    }
+
+    [Fact]
     public void Offer_points_next_to_the_descriptor()
     {
-        var offer = LenovoCatalog.ToOffer(Package(), "Display and Video Graphics", "gpu", "lenovo", "Lenovo official catalog")!;
+        var offer = LenovoCatalog.ToOffer(Package(), "Display and Video Graphics", new ParsedDevice(IntelUhd()), "lenovo", "Lenovo official catalog")!;
 
         Assert.Equal(new Uri("https://download.lenovo.com/pccbbs/mobiles/n2hdr35w.exe"), offer.Download!.Url);
         Assert.Equal("n2hdr35w.exe", offer.Download.FileName);
         Assert.Equal("588D41B86495830763A1E78E56E7E596036F0390A413E7CB82E76459E616B1D4", offer.Download.Sha256);
         Assert.Equal(471107584, offer.Download.SizeBytes);
         Assert.Equal("Lenovo", offer.Download.ExpectedSigner);
+        Assert.Equal("30.0.101.1338", offer.ComparableVersion);
+        Assert.Equal(IntelUhd().InstanceId, offer.DeviceInstanceId);
         Assert.Equal(InstallMethod.LenovoPackage, offer.Install.Method);
         Assert.Equal(@"%PACKAGEPATH%\installer.exe -s", offer.Install.Arguments);
         Assert.NotNull(offer.Install.ExtractCommand);

@@ -41,14 +41,25 @@ internal static class WindowsHttp
     }
 
     /// <summary>The last path segment of a URL, safe to use as a file name.</summary>
-    public static string FileNameOf(Uri url)
+    public static string FileNameOf(Uri url) =>
+        SafeFileName(Uri.UnescapeDataString(url.Segments.Length > 0 ? url.Segments[^1] : string.Empty));
+
+    /// <summary>
+    /// Replaces path separators and other characters Windows forbids in file names (on every OS, so a name
+    /// from a server can never point into another folder).
+    /// </summary>
+    public static string SafeFileName(string name)
     {
-        var name = Uri.UnescapeDataString(url.Segments.Length > 0 ? url.Segments[^1] : string.Empty).Trim('/');
-        foreach (var bad in Path.GetInvalidFileNameChars())
+        var chars = name.Trim().ToCharArray();
+        for (var i = 0; i < chars.Length; i++)
         {
-            name = name.Replace(bad, '_');
+            if (chars[i] is '/' or '\\' or ':' or '*' or '?' or '"' or '<' or '>' or '|' || char.IsControl(chars[i]))
+            {
+                chars[i] = '_';
+            }
         }
 
-        return string.IsNullOrWhiteSpace(name) ? "download.bin" : name;
+        var safe = new string(chars).Trim('.', ' ');
+        return string.IsNullOrWhiteSpace(safe) ? "download.bin" : safe;
     }
 }

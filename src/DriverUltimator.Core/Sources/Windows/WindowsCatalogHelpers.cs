@@ -37,10 +37,13 @@ internal static class WindowsCatalogHelpers
             : null;
     }
 
-    /// <summary>Keeps the newest offer per device (by comparable version, then release date).</summary>
+    /// <summary>
+    /// Keeps the newest offer per device (by comparable version, then release date), separately for drivers
+    /// and firmware so a firmware version never hides a driver for the same device or the other way round.
+    /// </summary>
     public static IReadOnlyList<DriverOffer> NewestPerDevice(IEnumerable<DriverOffer> offers) =>
         offers
-            .GroupBy(o => o.DeviceInstanceId ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(o => (Device: (o.DeviceInstanceId ?? string.Empty).ToUpperInvariant(), o.IsFirmware))
             .Select(g => g
                 .OrderByDescending(o => DriverVersion.ParseOrNull(o.EffectiveVersion), Comparer<DriverVersion?>.Create(CompareVersions))
                 .ThenByDescending(o => o.ReleaseDate)

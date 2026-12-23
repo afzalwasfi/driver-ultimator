@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DriverUltimator.Core.Matching;
 using DriverUltimator.Core.Models;
 using DriverUltimator.Core.Versioning;
@@ -5,7 +6,7 @@ using DriverUltimator.Core.Versioning;
 namespace DriverUltimator.Core.Sources.Windows;
 
 /// <summary>Pure decisions for the Microsoft Update Catalog source: what to search for and which row to offer.</summary>
-internal static class MuCatalogSelection
+internal static partial class MuCatalogSelection
 {
     /// <summary>Device classes worth checking for newer drivers even when they already work.</summary>
     private static readonly HashSet<string> InterestingClasses = new(StringComparer.OrdinalIgnoreCase)
@@ -33,16 +34,19 @@ internal static class MuCatalogSelection
         ["1912"] = "Renesas",
     };
 
-    /// <summary>Devices without a proper driver, plus display, network, audio, Bluetooth and camera devices.</summary>
+    /// <summary>Devices without a proper driver (a problem state or a generic stand-in), plus display, network, audio, Bluetooth and camera devices.</summary>
     public static bool ShouldQuery(DeviceInfo device) =>
         device.HardwareIds.Count > 0 &&
-        (WindowsCatalogHelpers.NeedsDriver(device) || (device.DeviceClass is { } c && InterestingClasses.Contains(c)));
+        (NeedsDriver(device) || (device.DeviceClass is { } c && InterestingClasses.Contains(c)));
+
+    /// <summary>State is not Ok, or Windows is using a generic stand-in driver.</summary>
+    public static bool NeedsDriver(DeviceInfo device) => device.State != DeviceState.Ok || device.UsesGenericDriver;
 
     /// <summary>
     /// Search terms from most to least specific: the first hardware ID with its SUBSYS but without REV, then
-    /// the chip alone (VEN&amp;DEV). Both are searched: the SUBSYS search finds OEM builds, the chip search finds
-    /// the newest generic build (for this PC's UHD 620 the SUBSYS search tops out at 31.0.101.2121 while the
-    /// chip search has 31.0.101.2145).
+    /// the chip alone (VEN&amp;DEV). Both are searched and pooled: the SUBSYS search finds builds made for this
+    /// board, the chip search finds generic builds but also other PC makers' builds, which is why every candidate's
+    /// supported hardware IDs are checked before it is offered (see <see cref="MuCatalogDetailsParser"/>).
     /// </summary>
     public static IReadOnlyList<string> QueriesFor(DeviceInfo device)
     {
@@ -66,7 +70,7 @@ internal static class MuCatalogSelection
             queries.Add(CutAt(withoutRev, "&CC_"));
         }
 
-        var chip = CutAt(CutAt(CutAt(withoutRev, "&SUBSYS_"), "&CC_"), "&MI_");
+        var chip = CutAt(ChipId(first), "&MI_");
         if (!queries.Contains(chip, StringComparer.Ordinal))
         {
             queries.Add(chip);
@@ -75,19 +79,27 @@ internal static class MuCatalogSelection
         return queries;
     }
 
+    /// <summary>The ID cut down to bus, vendor and device: "PCI\VEN_8086&amp;DEV_5917&amp;SUBSYS_..&amp;REV_07" gives "PCI\VEN_8086&amp;DEV_5917".</summary>
+    public static string ChipId(string hardwareId) =>
+        CutAt(RevOrSubsysRegex().Replace(hardwareId, string.Empty), "&CC_");
+
+    /// <summary>The best candidate before its hardware IDs are checked; see <see cref="Rank"/>.</summary>
+    public static MuCatalogRow? Choose(IEnumerable<MuCatalogRow> rows, DeviceInfo device, int build, string architecture) =>
+        Rank(rows, device, build, architecture).FirstOrDefault();
+
     /// <summary>
-    /// Picks the row to offer: rows for this Windows version and architecture with a readable version;
+    /// Candidate rows, best first: rows for this Windows version and architecture with a readable version;
     /// among them those whose title names the device's manufacturer, if any; then the newest version,
-    /// then the most recently updated.
+    /// then the most recently updated. The source still checks each candidate's supported hardware IDs.
     /// </summary>
-    public static MuCatalogRow? Choose(IEnumerable<MuCatalogRow> rows, DeviceInfo device, int build, string architecture)
+    public static IReadOnlyList<MuCatalogRow> Rank(IEnumerable<MuCatalogRow> rows, DeviceInfo device, int build, string architecture)
     {
         var usable = rows
             .Where(r => r.Version is not null && MuCatalogOsRule.AppliesTo(r.Products, build) && FitsArchitecture(r.Title, architecture))
             .ToList();
         if (usable.Count == 0)
         {
-            return null;
+            return [];
         }
 
         var maker = ManufacturerWord(device);
@@ -103,7 +115,7 @@ internal static class MuCatalogSelection
         return usable
             .OrderByDescending(r => DriverVersion.ParseOrNull(r.Version), Comparer<DriverVersion?>.Create(WindowsCatalogHelpers.CompareVersions))
             .ThenByDescending(r => r.LastUpdated)
-            .First();
+            .ToList();
     }
 
     /// <summary>
@@ -156,4 +168,7 @@ internal static class MuCatalogSelection
         var i = id.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
         return i > 0 ? id[..i] : id;
     }
+
+    [GeneratedRegex("&(?:REV|SUBSYS)_[0-9A-F]+", RegexOptions.IgnoreCase)]
+    private static partial Regex RevOrSubsysRegex();
 }

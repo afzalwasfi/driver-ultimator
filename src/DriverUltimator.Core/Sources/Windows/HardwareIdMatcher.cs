@@ -56,7 +56,8 @@ internal static class HardwareIdMatcher
             MatchStrength strength;
             if (parsedCatalogId is not null)
             {
-                if (parsed is null || !string.Equals(parsed.Bus, parsedCatalogId.Bus, StringComparison.Ordinal) || !parsed.SameChip(parsedCatalogId))
+                if (parsed is null || !string.Equals(parsed.Bus, parsedCatalogId.Bus, StringComparison.Ordinal) || !parsed.SameChip(parsedCatalogId) ||
+                    !string.Equals(InterfaceOf(catalogId), InterfaceOf(raw), StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -107,4 +108,14 @@ internal static class HardwareIdMatcher
     /// <summary>True when any of the device's hardware IDs starts with <paramref name="catalogId"/>.</summary>
     public static bool AnyPrefix(string catalogId, ParsedDevice device) =>
         device.Ids.Any(id => IsPrefixOf(catalogId, id.Raw));
+
+    /// <summary>
+    /// The USB interface number ("&amp;MI_00"), or null. A driver for one interface of a composite USB device
+    /// does not fit the composite parent or another interface, even though vendor and product are equal.
+    /// </summary>
+    internal static string? InterfaceOf(string id)
+    {
+        var i = id.IndexOf("&MI_", StringComparison.OrdinalIgnoreCase);
+        return i < 0 || i + 6 > id.Length ? null : id.Substring(i + 4, 2);
+    }
 }

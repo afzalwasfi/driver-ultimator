@@ -7,12 +7,17 @@ namespace DriverUltimator.Core.Sources.Windows;
 /// <summary>One entry of a Lenovo model catalog: where the package descriptor lives and its SHA-256.</summary>
 internal sealed record LenovoPackageRef(Uri Location, string Category, string? Sha256);
 
+/// <summary>One DetectInstall/_Driver block: the hardware IDs it covers and the driver version it installs.</summary>
+internal sealed record LenovoDriverBlock(IReadOnlyList<string> HardwareIds, string? Version);
+
 /// <summary>A Lenovo package descriptor (the per-package XML).</summary>
+/// <param name="DriverBlocks">Every _Driver block under DetectInstall (about one in six real descriptors nests several under And/Or).</param>
+/// <param name="HardwareIds">All IDs from the driver blocks plus Dependencies _PnPID entries.</param>
 internal sealed record LenovoPackage(
     string Id,
     string Title,
     string Version,
-    string? DriverVersion,
+    IReadOnlyList<LenovoDriverBlock> DriverBlocks,
     IReadOnlyList<string> HardwareIds,
     string? ExtractCommand,
     string? InstallCommand,
@@ -42,16 +47,23 @@ internal static class LenovoCatalog
             .ToList();
 
     /// <summary>
-    /// Reads a package descriptor. Hardware IDs come from DetectInstall/_Driver/HardwareID and from
-    /// Dependencies _PnPID entries; IDs inside a &lt;Not&gt; block (installed-version checks) are ignored.
+    /// Reads a package descriptor. Hardware IDs come from every DetectInstall _Driver block (directly or nested
+    /// in And/Or) and from Dependencies _PnPID entries; anything inside a &lt;Not&gt; block (installed-version
+    /// checks) is ignored. The "^" Lenovo appends to versions ("30.0.101.1338^" = this or newer) is dropped.
     /// </summary>
     public static LenovoPackage ParsePackage(XDocument doc, Uri location)
     {
         var root = doc.Root ?? throw new InvalidDataException($"The Lenovo package descriptor {location} is empty.");
-        var detectDriver = root.Element("DetectInstall")?.Element("_Driver");
+        var blocks = root.Element("DetectInstall")?.Descendants("_Driver")
+            .Where(d => !d.Ancestors("Not").Any())
+            .Select(d => new LenovoDriverBlock(
+                d.Elements("HardwareID").Select(e => e.Value.Trim()).Where(v => v.Length > 0).ToList(),
+                CleanVersion(d.Element("Version")?.Value)))
+            .Where(b => b.HardwareIds.Count > 0)
+            .ToList() ?? [];
 
         var ids = new List<string>();
-        ids.AddRange(detectDriver?.Elements("HardwareID").Select(e => e.Value.Trim()) ?? []);
+        ids.AddRange(blocks.SelectMany(b => b.HardwareIds));
         ids.AddRange(root.Element("Dependencies")?.Descendants("_PnPID")
             .Where(e => !e.Ancestors("Not").Any())
             .Select(e => e.Value.Trim()) ?? []);
@@ -64,7 +76,7 @@ internal static class LenovoCatalog
             (string?)root.Attribute("id") ?? (string?)root.Attribute("name") ?? location.Segments[^1],
             root.Element("Title")?.Elements("Desc").FirstOrDefault()?.Value.Trim() ?? (string?)root.Attribute("name") ?? "Lenovo package",
             ((string?)root.Attribute("version"))?.Trim() ?? string.Empty,
-            NullIfEmpty(detectDriver?.Element("Version")?.Value.Trim().TrimEnd('^')),
+            blocks,
             ids.Where(id => id.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
             NullIfEmpty((string?)root.Element("ExtractCommand")),
             NullIfEmpty(install?.Elements("Cmdline").FirstOrDefault()?.Value),
@@ -81,7 +93,28 @@ internal static class LenovoCatalog
     public static IEnumerable<ParsedDevice> MatchingDevices(LenovoPackage package, IReadOnlyList<ParsedDevice> devices) =>
         devices.Where(d => package.HardwareIds.Any(id => HardwareIdMatcher.AnyPrefix(id, d)));
 
-    public static DriverOffer? ToOffer(LenovoPackage p, string category, string instanceId, string sourceId, string sourceName)
+    /// <summary>
+    /// The driver version the package installs for this device: from the _Driver block whose IDs match it
+    /// (the newest if several do), else from the only block's version, else null.
+    /// </summary>
+    public static string? DriverVersionFor(LenovoPackage package, ParsedDevice device)
+    {
+        var matching = package.DriverBlocks
+            .Where(b => b.Version is not null && b.HardwareIds.Any(id => HardwareIdMatcher.AnyPrefix(id, device)))
+            .Select(b => b.Version!)
+            .ToList();
+        if (matching.Count == 0)
+        {
+            var versions = package.DriverBlocks.Select(b => b.Version).Where(v => v is not null).Distinct(StringComparer.Ordinal).ToList();
+            return versions.Count == 1 ? versions[0] : null;
+        }
+
+        return matching
+            .OrderByDescending(Versioning.DriverVersion.ParseOrNull, Comparer<Versioning.DriverVersion?>.Create(WindowsCatalogHelpers.CompareVersions))
+            .First();
+    }
+
+    public static DriverOffer? ToOffer(LenovoPackage p, string category, ParsedDevice device, string sourceId, string sourceName)
     {
         if (p.InstallerName is null || string.IsNullOrWhiteSpace(p.Version))
         {
@@ -98,9 +131,9 @@ internal static class LenovoCatalog
             SourceName = sourceName,
             Title = p.Title,
             Version = p.Version,
-            ComparableVersion = p.DriverVersion,
+            ComparableVersion = DriverVersionFor(p, device),
             ReleaseDate = p.ReleaseDate,
-            DeviceInstanceId = instanceId,
+            DeviceInstanceId = device.Device.InstanceId,
             Category = string.IsNullOrWhiteSpace(category) ? "Driver" : category,
             Description = $"Lenovo package {p.Id}",
             IsFirmware = WindowsCatalogHelpers.LooksLikeFirmware(category),
@@ -133,4 +166,17 @@ internal static class LenovoCatalog
             .ToList();
 
     private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    /// <summary>"30.0.101.1338^" and the odd "6.0.9679.1^10.0" both mean the part before the caret.</summary>
+    private static string? CleanVersion(string? version)
+    {
+        var v = version?.Trim();
+        if (string.IsNullOrEmpty(v))
+        {
+            return null;
+        }
+
+        var caret = v.IndexOf('^', StringComparison.Ordinal);
+        return NullIfEmpty(caret >= 0 ? v[..caret] : v);
+    }
 }

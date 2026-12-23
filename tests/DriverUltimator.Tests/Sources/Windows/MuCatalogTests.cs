@@ -116,17 +116,29 @@ public class MuCatalogSelectionTests
     }
 
     [Fact]
-    public void Picks_the_newest_windows_10_row_for_the_uhd_620()
+    public void Ranking_puts_the_newest_windows_10_row_first()
     {
         var rows = MuCatalogSearchParser.Parse(Fixture.Read("windows", "mucatalog-search-5917-subsys.html"))
             .Concat(MuCatalogSearchParser.Parse(Fixture.Read("windows", "mucatalog-search-5917.html")));
 
-        var row = MuCatalogSelection.Choose(rows, TestSystems.Uhd620, 19045, "x64");
+        var ranked = MuCatalogSelection.Rank(rows, TestSystems.Uhd620, 19045, "x64");
 
-        Assert.NotNull(row);
-        Assert.Equal("31.0.101.2145", row.Version);
-        Assert.StartsWith("Windows 10", row.Products, StringComparison.Ordinal);
+        // Before the hardware ID check: 2145 is newest, but it turns out to be a Dell-only build.
+        Assert.Equal("31.0.101.2145", ranked[0].Version);
+        Assert.All(ranked, r => Assert.True(MuCatalogOsRule.AppliesTo(r.Products, 19045)));
+        Assert.Contains(ranked, r => r.Version == "31.0.101.2121");
     }
+
+    [Fact]
+    public void A_working_device_without_a_version_is_not_searched_unless_its_class_matters() =>
+        Assert.False(MuCatalogSelection.ShouldQuery(TestSystems.Device("x", @"ACPI\INT3400") with { DriverVersion = null, DeviceClass = "System" }));
+
+    [Theory]
+    [InlineData(@"PCI\VEN_8086&DEV_5917&SUBSYS_83B2103C&REV_07", @"PCI\VEN_8086&DEV_5917")]
+    [InlineData(@"USB\VID_04F2&PID_B67C&REV_0010&MI_00", @"USB\VID_04F2&PID_B67C&MI_00")]
+    [InlineData(@"HDAUDIO\FUNC_01&VEN_14F1&DEV_2008&SUBSYS_103C83B2&REV_1001", @"HDAUDIO\FUNC_01&VEN_14F1&DEV_2008")]
+    public void Chip_ids_drop_revision_and_subsystem(string id, string expected) =>
+        Assert.Equal(expected, MuCatalogSelection.ChipId(id));
 
     [Fact]
     public void Manufacturer_rows_are_preferred()
@@ -151,6 +163,42 @@ public class MuCatalogSelectionTests
         Assert.Equal(expected, MuCatalogSelection.Category(classification));
 }
 
+public class MuCatalogDetailsParserTests
+{
+    [Fact]
+    public void Reads_the_supported_hardware_ids()
+    {
+        var ids = MuCatalogDetailsParser.SupportedHardwareIds(Fixture.Read("windows", "mucatalog-details-0b6e69ff.html"));
+
+        Assert.Contains(@"PCI\VEN_8086&DEV_5917&SUBSYS_83B2103C", ids);
+        Assert.All(ids, id => Assert.StartsWith(@"PCI\VEN_8086&DEV_", id, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_31_0_101_2145_build_is_for_dell_boards_only_and_does_not_fit_this_hp()
+    {
+        var ids = MuCatalogDetailsParser.SupportedHardwareIds(Fixture.Read("windows", "mucatalog-details-aa2468d7.html"));
+
+        Assert.Contains(@"PCI\VEN_8086&DEV_5917&SUBSYS_087A1028", ids);
+        Assert.False(MuCatalogDetailsParser.SupportsDevice(ids, TestSystems.Uhd620));
+    }
+
+    [Fact]
+    public void Hp_build_fits_this_pc()
+    {
+        var ids = MuCatalogDetailsParser.SupportedHardwareIds(Fixture.Read("windows", "mucatalog-details-0b6e69ff.html"));
+        Assert.True(MuCatalogDetailsParser.SupportsDevice(ids, TestSystems.Uhd620));
+    }
+
+    [Fact]
+    public void A_generic_chip_id_fits_any_board() =>
+        Assert.True(MuCatalogDetailsParser.SupportsDevice([@"PCI\VEN_8086&DEV_5917"], TestSystems.Uhd620));
+
+    [Fact]
+    public void Page_without_the_list_gives_nothing() =>
+        Assert.Empty(MuCatalogDetailsParser.SupportedHardwareIds("<html></html>"));
+}
+
 public class MuCatalogDownloadDialogTests
 {
     [Fact]
@@ -173,6 +221,16 @@ public class MuCatalogDownloadDialogTests
     public void Page_without_files_gives_null() => Assert.Null(MuCatalogDownloadDialog.Parse("<html></html>"));
 
     [Fact]
+    public void Server_file_names_cannot_contain_path_separators()
+    {
+        var html = Fixture.Read("windows", "mucatalog-downloaddialog.html")
+            .Replace("fileName = '2b5ca6f1", @"fileName = '..\..\evil/2b5ca6f1", StringComparison.Ordinal);
+        var name = MuCatalogDownloadDialog.Parse(html)!.FileName;
+        Assert.DoesNotContain('\\', name);
+        Assert.DoesNotContain('/', name);
+    }
+
+    [Fact]
     public void Form_body_matches_the_catalog_page() =>
         Assert.Equal(
             """[{"size":0,"languages":"","uidInfo":"abc","updateID":"abc"}]""",
@@ -181,29 +239,37 @@ public class MuCatalogDownloadDialogTests
 
 public class MicrosoftUpdateCatalogSourceTests
 {
+    private const string HpBuild2121 = "0b6e69ff-53ac-4538-9652-7408ce703945";
+    private const string DellBuild2145 = "aa2468d7-a783-4fd3-96b0-48475d794dbd";
+
     [Fact]
-    public async Task End_to_end_against_fixture_pages()
+    public async Task End_to_end_skips_other_makers_builds_and_offers_the_hp_one()
     {
+        // Details pages not served here answer 404 and count as "does not fit".
         var handler = new FakeHttpHandler()
             .Add(MicrosoftUpdateCatalogSource.SearchUrl(@"PCI\VEN_8086&DEV_5917&SUBSYS_83B2103C").AbsoluteUri, Fixture.Read("windows", "mucatalog-search-5917-subsys.html"), mediaType: "text/html")
             .Add(MicrosoftUpdateCatalogSource.SearchUrl(@"PCI\VEN_8086&DEV_5917").AbsoluteUri, Fixture.Read("windows", "mucatalog-search-5917.html"), mediaType: "text/html")
+            .Add(MicrosoftUpdateCatalogSource.DetailsUrl(DellBuild2145).AbsoluteUri, Fixture.Read("windows", "mucatalog-details-aa2468d7.html"), mediaType: "text/html")
+            .Add(MicrosoftUpdateCatalogSource.DetailsUrl(HpBuild2121).AbsoluteUri, Fixture.Read("windows", "mucatalog-details-0b6e69ff.html"), mediaType: "text/html")
             .Add("https://catalog.update.microsoft.com/DownloadDialog.aspx", Fixture.Read("windows", "mucatalog-downloaddialog.html"), mediaType: "text/html");
         var source = new MicrosoftUpdateCatalogSource(new HttpClient(handler), new FakeProcessRunner(), NullAppLog.Instance, Path.GetTempPath());
 
         var offers = await source.FindOffersAsync(TestSystems.HpEliteBook840G5, [TestSystems.Uhd620], null, TestContext.Current.CancellationToken);
 
         var offer = Assert.Single(offers);
-        Assert.Equal("31.0.101.2145", offer.Version);
+        Assert.Equal("31.0.101.2121", offer.Version);
+        Assert.Equal(new DateOnly(2023, 3, 2), offer.ReleaseDate);
         Assert.Equal(TestSystems.Uhd620.InstanceId, offer.DeviceInstanceId);
         Assert.Equal("Graphics", offer.Category);
         Assert.Equal(InstallMethod.InfCab, offer.Install.Method);
         Assert.Equal("Microsoft", offer.Download!.ExpectedSigner);
-        Assert.Equal(new Uri("https://catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=aa2468d7-a783-4fd3-96b0-48475d794dbd"), offer.DetailsUrl);
+        Assert.Equal(MicrosoftUpdateCatalogSource.DetailsUrl(HpBuild2121), offer.DetailsUrl);
 
+        Assert.Contains(handler.Requests, r => r.RequestUri == MicrosoftUpdateCatalogSource.DetailsUrl(DellBuild2145));
         var post = handler.Requests.Single(r => r.Method == HttpMethod.Post);
         Assert.Equal("application/x-www-form-urlencoded", post.Content!.Headers.ContentType!.MediaType);
         var body = WebUtility.UrlDecode(handler.Bodies[handler.Requests.IndexOf(post)]);
-        Assert.Equal("""updateIDs=[{"size":0,"languages":"","uidInfo":"aa2468d7-a783-4fd3-96b0-48475d794dbd","updateID":"aa2468d7-a783-4fd3-96b0-48475d794dbd"}]""", body);
+        Assert.Equal($$"""updateIDs=[{"size":0,"languages":"","uidInfo":"{{HpBuild2121}}","updateID":"{{HpBuild2121}}"}]""", body);
     }
 
     [Fact]

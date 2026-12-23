@@ -76,7 +76,7 @@ public sealed class LenovoCatalogSource : IDriverSource
 
                 foreach (var device in LenovoCatalog.MatchingDevices(package, parsedDevices))
                 {
-                    if (LenovoCatalog.ToOffer(package, packageRef.Category, device.Device.InstanceId, Id, DisplayName) is { } offer)
+                    if (LenovoCatalog.ToOffer(package, packageRef.Category, device, Id, DisplayName) is { } offer)
                     {
                         offers.Add(offer);
                     }

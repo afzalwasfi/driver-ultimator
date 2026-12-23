@@ -75,7 +75,7 @@ public class CatalogCacheTests
     {
         using var dir = new TempDir();
         var cache = new CatalogCache(new HttpClient(new FakeHttpHandler()), dir.Path);
-        Assert.Throws<ArgumentException>(() => cache.PathFor(@"..\evil.txt"));
+        Assert.Throws<ArgumentException>(() => cache.PathFor(Path.Combine("..", "evil.txt")));
     }
 }
 
@@ -97,7 +97,7 @@ public class CabExtractorTests
         var extracted = await new CabExtractor(runner).ExtractSingleFileAsync(cab, outDir, TestContext.Current.CancellationToken);
 
         var call = Assert.Single(runner.Calls);
-        Assert.EndsWith(@"System32\expand.exe", call.File, StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith(Path.Combine("System32", "expand.exe"), call.File, StringComparison.OrdinalIgnoreCase);
         Assert.Equal([cab, "-F:*", Path.GetFullPath(outDir)], call.Args);
         Assert.Equal(Path.Combine(Path.GetFullPath(outDir), "platformList.cab"), extracted);
     }
@@ -164,6 +164,15 @@ public class HardwareIdMatcherTests
     {
         var m = HardwareIdMatcher.Match(@"INTELAUDIO\FUNC_01&VEN_14F1&DEV_2008&SUBSYS_103C8377", Dev(@"HDAUDIO\FUNC_01&VEN_14F1&DEV_2008&SUBSYS_103C83B2&REV_1001"));
         Assert.Equal(MatchStrength.None, m);
+    }
+
+    [Fact]
+    public void Usb_interface_ids_must_name_the_same_interface()
+    {
+        const string cameraInterface = @"USB\VID_04F2&PID_B67C&MI_00";
+        Assert.Equal(MatchStrength.SameChip, HardwareIdMatcher.Match(cameraInterface, Dev(@"USB\VID_04F2&PID_B67C&REV_0010&MI_00")));
+        Assert.Equal(MatchStrength.None, HardwareIdMatcher.Match(cameraInterface, Dev(@"USB\VID_04F2&PID_B67C&REV_0010", @"USB\VID_04F2&PID_B67C")));
+        Assert.Equal(MatchStrength.None, HardwareIdMatcher.Match(cameraInterface, Dev(@"USB\VID_04F2&PID_B67C&REV_0010&MI_02")));
     }
 
     [Theory]
