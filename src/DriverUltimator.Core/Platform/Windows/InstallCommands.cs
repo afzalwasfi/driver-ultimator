@@ -176,10 +176,23 @@ internal static class InstallExitCodes
     public static bool IsHpExtractSuccess(int exitCode, bool filesExtracted) =>
         filesExtracted && exitCode is 0 or HpExtractOnlyDone;
 
-    /// <summary>Reboot codes win over success codes; 0 is always success.</summary>
+    /// <summary>NVIDIA setup: success, but the PC must restart (NVIDIA's driver installation guide: "1: Success, but reboot required").</summary>
+    public const int NvidiaRebootRequired = 1;
+
+    /// <summary>Dell Update Package REBOOT_REQUIRED.</summary>
+    public const int DellRebootRequired = 2;
+
+    /// <summary>Dell Update Package REBOOTING_SYSTEM: the update worked and the package is restarting the PC.</summary>
+    public const int DellRebooting = 6;
+
+    /// <summary>
+    /// Reboot codes win over success codes; 0 is always success. 3010 (ERROR_SUCCESS_REBOOT_REQUIRED) and
+    /// 1641 (ERROR_SUCCESS_REBOOT_INITIATED) are Windows' standard "installed, restart needed" results, so
+    /// they count as such for every installer even when the catalog lists only its own codes.
+    /// </summary>
     public static InstallStage Map(int exitCode, IReadOnlyList<int> successCodes, IReadOnlyList<int> rebootCodes)
     {
-        if (rebootCodes.Contains(exitCode))
+        if (exitCode is RebootRequired or RebootInitiated || rebootCodes.Contains(exitCode))
         {
             return InstallStage.SucceededRebootRequired;
         }
@@ -187,9 +200,16 @@ internal static class InstallExitCodes
         return exitCode == 0 || successCodes.Contains(exitCode) ? InstallStage.Succeeded : InstallStage.Failed;
     }
 
-    /// <summary>Dell Update Package: 0 success, 2 restart needed, anything else failure (codes from Dell's DUP CLI guide).</summary>
+    /// <summary>
+    /// Dell Update Package (Dell's DUP CLI exit codes): 0 success, 2 restart needed, 6 the package is restarting
+    /// the PC, anything else failure.
+    /// </summary>
     public static InstallStage MapDell(int exitCode, InstallSpec spec) =>
-        Map(exitCode, [0, .. spec.SuccessExitCodes], [2, .. spec.RebootExitCodes.Where(c => c != 0)]);
+        Map(exitCode, [0, .. spec.SuccessExitCodes], [DellRebootRequired, DellRebooting, .. spec.RebootExitCodes.Where(c => c != 0)]);
+
+    /// <summary>NVIDIA setup: 0 success, 1 success with a restart needed, anything else failure.</summary>
+    public static InstallStage MapNvidia(int exitCode, InstallSpec spec) =>
+        Map(exitCode, spec.SuccessExitCodes, [NvidiaRebootRequired, .. spec.RebootExitCodes.Where(c => c != 0)]);
 
     /// <summary>
     /// pnputil (Microsoft's documented return values): 0 installed; 3010 installed, restart needed; 1641 installed
@@ -207,6 +227,8 @@ internal static class InstallExitCodes
     public static string Message(InstallStage stage, int exitCode, InstallMethod method, string? logHint = null) => stage switch
     {
         InstallStage.Succeeded => "Installed.",
+        InstallStage.SucceededRebootRequired when exitCode == RebootInitiated || (method == InstallMethod.DellUpdatePackage && exitCode == DellRebooting) =>
+            "Installed. The installer has started restarting your PC to finish.",
         InstallStage.SucceededRebootRequired => "Installed. Restart your PC to finish.",
         InstallStage.Skipped when method == InstallMethod.InfCab =>
             "Windows added the driver but no device took it: either none matches it or the device already has the same or a newer driver. Nothing was changed.",

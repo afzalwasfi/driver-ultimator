@@ -100,7 +100,7 @@ public sealed class WindowsDriverInstaller : IDriverInstaller
     {
         var args = InstallCommands.NvidiaArguments(run.Offer.Install.Arguments);
         var exit = await run.ExecAsync(file, args, Path.GetDirectoryName(file), "Running the NVIDIA installer").ConfigureAwait(false);
-        return FromExitCode(run.Offer, exit, InstallExitCodes.Map(exit, run.Offer.Install.SuccessExitCodes, run.Offer.Install.RebootExitCodes));
+        return FromExitCode(run.Offer, exit, InstallExitCodes.MapNvidia(exit, run.Offer.Install));
     }
 
     private async Task<InstallResult> DellAsync(Run run, string file, string workDirectory)

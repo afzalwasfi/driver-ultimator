@@ -85,6 +85,78 @@ public sealed class WindowsDriverInstallerTests : IDisposable
         Assert.Contains("exit code 1603", failed.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(InstallMethod.SilentExe)]
+    [InlineData(InstallMethod.NvidiaSetup)]
+    [InlineData(InstallMethod.DellUpdatePackage)]
+    public async Task Windows_restart_codes_3010_and_1641_mean_installed_for_every_installer(InstallMethod method)
+    {
+        // The catalog lists only its own codes (Dell's spec says [2]); 3010 and 1641 still mean success.
+        var spec = new InstallSpec { Method = method, RebootExitCodes = [2] };
+        _runner.ExitCodes.Enqueue(1641);
+        var initiated = await InstallAsync(spec, Downloaded("setup.exe"));
+        _runner.ExitCodes.Enqueue(3010);
+        var required = await InstallAsync(spec, Downloaded("setup.exe"));
+
+        Assert.Equal(InstallStage.SucceededRebootRequired, initiated.Stage);
+        Assert.Contains("started restarting", initiated.Message, StringComparison.Ordinal);
+        Assert.Equal(InstallStage.SucceededRebootRequired, required.Stage);
+        Assert.Equal("Installed. Restart your PC to finish.", required.Message);
+    }
+
+    [Fact]
+    public async Task Hp_softpaq_install_exit_1641_means_installed()
+    {
+        var file = Downloaded("sp99999.exe");
+        _runner.ExitCodes.Enqueue(0);
+        _runner.ExitCodes.Enqueue(1641);
+        _runner.OnRun = call =>
+        {
+            if (call.FileName == file)
+            {
+                File.WriteAllText(Path.Combine(call.Arguments[3], "setup.exe"), "x");
+            }
+        };
+
+        var result = await InstallAsync(new InstallSpec { Method = InstallMethod.HpSoftPaq, Arguments = "setup.exe -s" }, file);
+
+        Assert.Equal(InstallStage.SucceededRebootRequired, result.Stage);
+    }
+
+    [Fact]
+    public async Task Nvidia_exit_1_means_installed_and_restart_needed()
+    {
+        // NVIDIA's driver installation guide: "1: Success, but reboot required".
+        _runner.ExitCodes.Enqueue(1);
+        var reboot = await InstallAsync(new InstallSpec { Method = InstallMethod.NvidiaSetup }, Downloaded("nvidia.exe"));
+        _runner.ExitCodes.Enqueue(2);
+        var failed = await InstallAsync(new InstallSpec { Method = InstallMethod.NvidiaSetup }, Downloaded("nvidia.exe"));
+
+        Assert.Equal(InstallStage.SucceededRebootRequired, reboot.Stage);
+        Assert.Equal(InstallStage.Failed, failed.Stage);
+    }
+
+    [Fact]
+    public async Task Exit_1_still_fails_a_plain_silent_exe()
+    {
+        _runner.ExitCodes.Enqueue(1);
+
+        var result = await InstallAsync(new InstallSpec { Method = InstallMethod.SilentExe }, Downloaded("setup.exe"));
+
+        Assert.Equal(InstallStage.Failed, result.Stage);
+    }
+
+    [Fact]
+    public async Task Dell_6_means_the_update_worked_and_the_pc_is_restarting()
+    {
+        _runner.ExitCodes.Enqueue(6);
+
+        var result = await InstallAsync(new InstallSpec { Method = InstallMethod.DellUpdatePackage, RebootExitCodes = [2] }, Downloaded("dup.exe"));
+
+        Assert.Equal(InstallStage.SucceededRebootRequired, result.Stage);
+        Assert.Contains("started restarting", result.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Hp_softpaq_is_extracted_then_its_silent_install_runs_through_cmd()
     {
