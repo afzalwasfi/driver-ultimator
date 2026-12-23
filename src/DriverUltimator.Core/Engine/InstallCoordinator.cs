@@ -7,6 +7,10 @@ namespace DriverUltimator.Core.Engine;
 /// <summary>
 /// Installs a batch of offers one at a time: restore point first (Windows), then for each offer
 /// download, verify hash and signature, install. One failure never stops the rest of the batch.
+/// Cancelling stops after the current driver: a download can be interrupted, but an installer that
+/// has started always runs to the end, because killing one halfway can leave a device without a
+/// working driver (or a half-flashed firmware). Offers that were not reached come back as
+/// <see cref="InstallStage.Skipped"/>, so the result always has one entry per offer.
 /// </summary>
 public sealed class InstallCoordinator(
     IDownloader downloader,
@@ -42,9 +46,9 @@ public sealed class InstallCoordinator(
         // One vendor package often covers several devices (e.g. a chipset utility for 7 controllers).
         // Install each package once and report the same result for every device it covers.
         var done = new Dictionary<string, InstallResult>(StringComparer.OrdinalIgnoreCase);
+        var stopped = false;
         foreach (var offer in InstallOrder.Sort(offers))
         {
-            ct.ThrowIfCancellationRequested();
             var key = PackageKey(offer);
             if (done.TryGetValue(key, out var earlier))
             {
@@ -54,16 +58,34 @@ public sealed class InstallCoordinator(
                 continue;
             }
 
-            status?.Report($"Installing {offer.Title}");
-            var result = await InstallOneAsync(offer, batchDir, progress, ct).ConfigureAwait(false);
+            if (!stopped && ct.IsCancellationRequested)
+            {
+                stopped = true;
+                log.Info("Install stopped by the user; the remaining drivers were not started");
+            }
+
+            InstallResult result;
+            if (stopped)
+            {
+                result = new InstallResult(offer, InstallStage.Skipped, null, StoppedMessage);
+            }
+            else
+            {
+                status?.Report($"Installing {offer.Title}");
+                result = await InstallOneAsync(offer, batchDir, progress, ct).ConfigureAwait(false);
+                log.Info($"{offer.SourceId} '{offer.Title}' {offer.Version}: {result.Stage} (exit {result.ExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"}) {result.Message}");
+            }
+
             done[key] = result;
-            log.Info($"{offer.SourceId} '{offer.Title}' {offer.Version}: {result.Stage} (exit {result.ExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"}) {result.Message}");
             progress?.Report(new InstallProgress(offer, result.Stage, 1, result.Message));
             results.Add(result);
         }
 
         return results;
     }
+
+    /// <summary>Shown for drivers that were not started because the user stopped installing.</summary>
+    public const string StoppedMessage = "Installing stopped before this driver.";
 
     private async Task<InstallResult> InstallOneAsync(DriverOffer offer, string batchDir, IProgress<InstallProgress>? progress, CancellationToken ct)
     {
@@ -87,14 +109,22 @@ public sealed class InstallCoordinator(
                 }
             }
 
+            // Last point where stopping is safe: nothing on the PC has changed yet.
+            if (ct.IsCancellationRequested)
+            {
+                return new InstallResult(offer, InstallStage.Skipped, null, StoppedMessage);
+            }
+
             progress?.Report(new InstallProgress(offer, InstallStage.Installing));
             var workDir = Path.Combine(batchDir, Sanitize(offer.SourceId + "-" + offer.Version));
             Directory.CreateDirectory(workDir);
-            return await installer.InstallAsync(offer, file, workDir, progress, ct).ConfigureAwait(false);
+
+            // Never pass the caller's token on: cancelling it would kill the installer halfway.
+            return await installer.InstallAsync(offer, file, workDir, progress, CancellationToken.None).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            throw;
+            return new InstallResult(offer, InstallStage.Skipped, null, StoppedMessage);
         }
         catch (Exception ex)
         {
