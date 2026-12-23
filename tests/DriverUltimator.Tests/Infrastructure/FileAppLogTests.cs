@@ -182,6 +182,8 @@ public class FileAppLogTests
     [InlineData("Alice started a scan", "Alice started a scan")]
     public void Windows_profile_folder_and_account_name_are_replaced(string text, string expected)
     {
+        // The rules are built from Windows path semantics (case-insensitive, either slash), so check them on Windows.
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows path rules are tested on Windows.");
         var rules = FileAppLog.RedactionRules(@"C:\Users\Alice", "Alice", windows: true);
 
         var result = rules.Aggregate(text, (t, r) => r.Pattern.Replace(t, r.Replacement));
