@@ -107,7 +107,27 @@ public sealed class LenovoCatalogSource : IDriverSource
             var key = packageRef.Sha256 is null
                 ? $"lenovo/packages/{WindowsHttp.FileNameOf(packageRef.Location)}"
                 : $"lenovo/packages/{packageRef.Sha256.ToLowerInvariant()}.xml";
-            var doc = await LoadAsync(cache, packageRef.Location, key, packageRef.Sha256, ct).ConfigureAwait(false);
+            XDocument doc;
+            try
+            {
+                doc = await LoadAsync(cache, packageRef.Location, key, packageRef.Sha256, ct).ConfigureAwait(false);
+            }
+            catch (InvalidDataException first) when (packageRef.Sha256 is not null)
+            {
+                // Lenovo's download servers sometimes answer with an older copy of a descriptor for a few
+                // minutes. Ask once more, past their cache; the checksum still has to match.
+                log.Info($"lenovo: {packageRef.Location} did not match its checksum; asking again");
+                await Task.Delay(StaleRetryDelay, ct).ConfigureAwait(false);
+                try
+                {
+                    doc = await LoadAsync(cache, PastServerCache(packageRef.Location), key, packageRef.Sha256, ct).ConfigureAwait(false);
+                }
+                catch (Exception again) when (again is HttpRequestException or InvalidDataException)
+                {
+                    throw new InvalidDataException(first.Message + " Asking again didn't help.", again);
+                }
+            }
+
             return LenovoCatalog.ParsePackage(doc, packageRef.Location);
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or System.Xml.XmlException)
@@ -116,6 +136,12 @@ public sealed class LenovoCatalogSource : IDriverSource
             return null;
         }
     }
+
+    private static readonly TimeSpan StaleRetryDelay = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>The same file with a one-off query, so a server cache holding an old copy passes the request on.</summary>
+    internal static Uri PastServerCache(Uri url) =>
+        new UriBuilder(url) { Query = "nocache=" + Guid.NewGuid().ToString("N") }.Uri;
 
     /// <summary>Downloads (or reads from the cache) and parses an XML file.</summary>
     internal static async Task<XDocument> LoadAsync(CatalogCache cache, Uri url, string cacheKey, string? sha256, CancellationToken ct)

@@ -137,4 +137,57 @@ public class LenovoCatalogTests
         Assert.False(source.IsSupported(TestSystems.HpEliteBook840G5));
         Assert.False(source.IsSupported(TestSystems.HpEliteBook840G5 with { Manufacturer = "LENOVO", Os = OsFamily.Linux }));
     }
+
+    /// <summary>Serves a stale copy of a file the first time, then the real one.</summary>
+    private sealed class StaleOnceHandler(string stale, string fresh) : HttpMessageHandler
+    {
+        public List<Uri> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            lock (Requests)
+            {
+                Requests.Add(request.RequestUri!);
+                var body = Requests.Count == 1 ? stale : fresh;
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "text/xml") });
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_stale_copy_of_a_descriptor_is_asked_for_again_past_the_server_cache()
+    {
+        var fresh = Fixture.Read("windows", "lenovo-n2hdr35w_2_.xml");
+        var sha = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fresh)));
+        var handler = new StaleOnceHandler(fresh.Replace("<Package", "<Package stale=\"1\"", StringComparison.Ordinal), fresh);
+        using var http = new HttpClient(handler);
+        using var dir = new TempDir();
+        var log = new ListLog();
+
+        var package = await LenovoCatalogSource.LoadPackageAsync(new CatalogCache(http, dir.Path), log, new LenovoPackageRef(PackageUrl, "Display and Video Graphics", sha), CancellationToken.None);
+
+        Assert.NotNull(package);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal(PackageUrl, handler.Requests[0]);
+        Assert.Equal(PackageUrl.AbsolutePath, handler.Requests[1].AbsolutePath);
+        Assert.StartsWith("?nocache=", handler.Requests[1].Query, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_descriptor_that_stays_wrong_is_skipped()
+    {
+        var fresh = Fixture.Read("windows", "lenovo-n2hdr35w_2_.xml");
+        var stale = fresh.Replace("<Package", "<Package stale=\"1\"", StringComparison.Ordinal);
+        var sha = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fresh)));
+        var handler = new StaleOnceHandler(stale, stale);
+        using var http = new HttpClient(handler);
+        using var dir = new TempDir();
+        var log = new ListLog();
+
+        var package = await LenovoCatalogSource.LoadPackageAsync(new CatalogCache(http, dir.Path), log, new LenovoPackageRef(PackageUrl, "Display and Video Graphics", sha), CancellationToken.None);
+
+        Assert.Null(package);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Contains(log.Lines, l => l.Contains("skipped", StringComparison.Ordinal));
+    }
 }
