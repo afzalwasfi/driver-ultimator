@@ -222,6 +222,28 @@ public sealed class HttpDownloaderTests : IDisposable
     }
 
     [Fact]
+    public async Task Plain_http_links_are_fetched_over_https()
+    {
+        var handler = new FakeHandler(_ => FakeHandler.Ok(Payload));
+        var spec = Spec() with { Url = new Uri("http://ftp.hp.com:80/pub/softpaq/sp99999.exe") };
+
+        await Downloader(handler).DownloadAsync(spec, _dir, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new Uri("https://ftp.hp.com/pub/softpaq/sp99999.exe"), handler.LastUrl);
+    }
+
+    [Fact]
+    public async Task Https_links_are_used_unchanged()
+    {
+        var handler = new FakeHandler(_ => FakeHandler.Ok(Payload));
+        var spec = Spec() with { Url = new Uri("https://downloads.example.com:8443/a/sp99999.exe?x=1") };
+
+        await Downloader(handler).DownloadAsync(spec, _dir, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(spec.Url, handler.LastUrl);
+    }
+
+    [Fact]
     public async Task Announced_length_far_beyond_the_catalog_size_is_refused_before_writing()
     {
         var handler = new FakeHandler(_ => FakeHandler.WithStream(new EndlessStream(), 50L * 1024 * 1024 * 1024));
@@ -305,6 +327,8 @@ public sealed class HttpDownloaderTests : IDisposable
 
         public int Calls => _calls;
 
+        public Uri? LastUrl { get; private set; }
+
         public static HttpResponseMessage Ok(byte[] body) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(body) };
 
         public static HttpResponseMessage WithStream(Stream body, long? length)
@@ -317,6 +341,7 @@ public sealed class HttpDownloaderTests : IDisposable
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var call = Interlocked.Increment(ref _calls);
+            LastUrl = request.RequestUri;
             return Task.FromResult(respond(call));
         }
     }

@@ -8,7 +8,7 @@ using DriverUltimator.Core.Models;
 namespace DriverUltimator.Core.Infrastructure;
 
 /// <summary>
-/// Downloads a file over HTTP(S) into a folder, streaming to "&lt;name&gt;.part" and moving it into place
+/// Downloads a file over HTTPS (http:// links are upgraded) into a folder, streaming to "&lt;name&gt;.part" and moving it into place
 /// only after the expected hash (SHA-256, else SHA-1, else MD5) matches. Retries transient network
 /// and disk failures, and treats a connection that delivers no bytes for a while as stalled.
 /// Works on every OS.
@@ -177,7 +177,7 @@ public sealed class HttpDownloader : IDownloader
         try
         {
             stall.CancelAfter(_stallTimeout);
-            using var request = new HttpRequestMessage(HttpMethod.Get, spec.Url);
+            using var request = new HttpRequestMessage(HttpMethod.Get, SecureUrl(spec.Url));
             using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
@@ -241,6 +241,15 @@ public sealed class HttpDownloader : IDownloader
             throw new TimeoutException($"The download stalled: no data arrived for {_stallTimeout.TotalSeconds:0} seconds.");
         }
     }
+
+    /// <summary>
+    /// The URL with http:// replaced by https://. Catalog URLs come from vendor data, and some sources pass any
+    /// scheme through. Over plain HTTP, anyone on the network could swap the file for an older vendor-signed one
+    /// when no hash is published. Every vendor host serves its files over HTTPS too. (HttpClient itself already
+    /// refuses to follow a redirect from HTTPS to HTTP.)
+    /// </summary>
+    internal static Uri SecureUrl(Uri url) =>
+        url.Scheme == Uri.UriSchemeHttp ? new UriBuilder(url) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri : url;
 
     /// <summary>
     /// The most bytes accepted for a download: the catalog size plus the same again (at least 64 MiB) as room
