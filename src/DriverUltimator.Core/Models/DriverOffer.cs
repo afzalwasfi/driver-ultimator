@@ -104,6 +104,13 @@ public sealed record DriverOffer
 
     public DateOnly? ReleaseDate { get; init; }
 
+    /// <summary>
+    /// Date of the driver this offer installs (the INF DriverVer date), when the source knows it.
+    /// Windows ranks equally matching drivers by this date before their version, so an offer whose
+    /// driver is older than the installed one would be installed but never used.
+    /// </summary>
+    public DateOnly? DriverDate { get; init; }
+
     /// <summary>The <see cref="DeviceInfo.InstanceId"/> this offer is for, or null for a standalone update.</summary>
     public string? DeviceInstanceId { get; init; }
 

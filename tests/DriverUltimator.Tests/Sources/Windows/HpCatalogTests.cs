@@ -93,6 +93,17 @@ public class HpReferenceCatalogTests
     }
 
     [Fact]
+    public void Offer_carries_the_catalog_driver_date()
+    {
+        var button = TestSystems.Device("button", @"ACPI\HPQ6001", @"*HPQ6001");
+
+        var offer = Assert.Single(Catalog.BuildOffers([button], "hp", "HP"));
+
+        Assert.Equal("2.1.17.45138", offer.Version);
+        Assert.Equal(new DateOnly(2022, 6, 14), offer.DriverDate);
+    }
+
+    [Fact]
     public void Audio_bus_must_match_so_the_right_driver_version_is_used()
     {
         var codec = TestSystems.Device("codec", @"HDAUDIO\FUNC_01&VEN_14F1&DEV_2008&SUBSYS_103C83B2&REV_1001");

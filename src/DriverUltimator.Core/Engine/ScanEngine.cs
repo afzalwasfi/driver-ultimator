@@ -114,7 +114,35 @@ public sealed class ScanEngine(
             return false;
         }
 
+        if (installed is not null && IsOlderThanInstalledByDate(offer, device))
+        {
+            return false;
+        }
+
         return installed is null || offered > installed;
+    }
+
+    /// <summary>
+    /// Windows ranks drivers that match a device equally by date first and version second, so a
+    /// package whose driver is older than the vendor driver in use gets staged but never used, and
+    /// would be offered again after every install. HP numbers some drivers inconsistently
+    /// (2.1.17.45138 from 2022 vs 2.1.17.7 from 2025), which makes the version alone misleading.
+    /// Microsoft's inbox drivers are left out: a vendor driver that matches the exact hardware ID
+    /// outranks them whatever its date. One day of slack absorbs time zone rounding.
+    /// </summary>
+    internal static bool IsOlderThanInstalledByDate(DriverOffer offer, DeviceInfo device)
+    {
+        if (offer.DriverDate is not { } offeredDate || device.DriverDate is not { } installedDate)
+        {
+            return false;
+        }
+
+        if (device.DriverProvider is null || device.DriverProvider.Contains("Microsoft", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return offeredDate.DayNumber < installedDate.DayNumber - 1;
     }
 
     private static int CompareNullable(DriverVersion? a, DriverVersion? b) => (a, b) switch

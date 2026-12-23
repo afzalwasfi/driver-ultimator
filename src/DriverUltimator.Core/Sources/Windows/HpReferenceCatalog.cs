@@ -20,7 +20,11 @@ internal sealed record HpSolution(
     DateOnly? DateReleased);
 
 /// <summary>A device line from the reference catalog, pointing at one or more SoftPaqs.</summary>
-internal sealed record HpCatalogDevice(string DeviceId, HardwareId? Parsed, string? DriverVersion, IReadOnlyList<string> SolutionIds);
+internal sealed record HpCatalogDevice(string DeviceId, HardwareId? Parsed, string? DriverVersion, IReadOnlyList<string> SolutionIds)
+{
+    /// <summary>The driver's INF date, written "MM/dd/yyyy" in the catalog.</summary>
+    public DateOnly? DriverDate { get; init; }
+}
 
 /// <summary>
 /// Pure parsing and matching of an HP reference catalog
@@ -52,7 +56,10 @@ internal sealed class HpReferenceCatalog
                     .Select(u => (string?)u.Attribute("IdRef"))
                     .Where(id => !string.IsNullOrWhiteSpace(id))
                     .Select(id => id!.Trim())
-                    .ToList() ?? []))
+                    .ToList() ?? [])
+            {
+                DriverDate = WindowsCatalogHelpers.ParseDate(((string?)d.Element.Element("DriverDate"))?.Trim(), "MM/dd/yyyy", "M/d/yyyy"),
+            })
             .Where(d => d.SolutionIds.Count > 0)
             .ToList() ?? [];
 
@@ -104,7 +111,7 @@ internal sealed class HpReferenceCatalog
             var best = matches.Max(m => m.Strength);
             var perSolution = matches
                 .Where(m => m.Strength == best)
-                .SelectMany(m => m.Catalog.SolutionIds.Select(s => (SolutionId: s, m.Catalog.DriverVersion)))
+                .SelectMany(m => m.Catalog.SolutionIds.Select(s => (SolutionId: s, m.Catalog)))
                 .GroupBy(x => x.SolutionId, StringComparer.OrdinalIgnoreCase);
 
             foreach (var group in perSolution)
@@ -114,12 +121,13 @@ internal sealed class HpReferenceCatalog
                     continue;
                 }
 
-                var driverVersion = group
-                    .Select(x => x.DriverVersion)
-                    .Where(v => !string.IsNullOrWhiteSpace(v))
-                    .OrderByDescending(DriverVersion.ParseOrNull, Comparer<DriverVersion?>.Create(WindowsCatalogHelpers.CompareVersions))
+                // Take the version and date from the same catalog line so they describe one driver.
+                var line = group
+                    .Select(x => x.Catalog)
+                    .Where(c => !string.IsNullOrWhiteSpace(c.DriverVersion))
+                    .OrderByDescending(c => DriverVersion.ParseOrNull(c.DriverVersion), Comparer<DriverVersion?>.Create(WindowsCatalogHelpers.CompareVersions))
                     .FirstOrDefault();
-                var offer = ToOffer(solution, driverVersion, device.Device.InstanceId, sourceId, sourceName);
+                var offer = ToOffer(solution, line?.DriverVersion, line?.DriverDate, device.Device.InstanceId, sourceId, sourceName);
                 if (offer is not null)
                 {
                     offers.Add(offer);
@@ -143,7 +151,7 @@ internal sealed class HpReferenceCatalog
         return trimmed.Length == 0 ? "Driver" : trimmed;
     }
 
-    private static DriverOffer? ToOffer(HpSolution s, string? driverVersion, string instanceId, string sourceId, string sourceName)
+    private static DriverOffer? ToOffer(HpSolution s, string? driverVersion, DateOnly? driverDate, string instanceId, string sourceId, string sourceName)
     {
         if (string.IsNullOrWhiteSpace(s.Url) || string.IsNullOrWhiteSpace(s.Version) ||
             !Uri.TryCreate(WithScheme(s.Url), UriKind.Absolute, out var url))
@@ -168,6 +176,7 @@ internal sealed class HpReferenceCatalog
             Version = hasDriverVersion ? driverVersion! : s.Version,
             ComparableVersion = hasDriverVersion ? driverVersion : null,
             ReleaseDate = s.DateReleased,
+            DriverDate = hasDriverVersion ? driverDate : null,
             DeviceInstanceId = instanceId,
             Category = category,
             Description = packageNote,

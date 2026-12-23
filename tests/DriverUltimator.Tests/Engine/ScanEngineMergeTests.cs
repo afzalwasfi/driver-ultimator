@@ -77,6 +77,45 @@ public class ScanEngineMergeTests
         Assert.Equal(2, result.UpdateCount);
     }
 
+    [Theory]
+    // HP Wireless Button: HP's catalog has 2.1.17.45138 from 2022, the PC runs 2.1.17.7 from 2025.
+    [InlineData("2.1.17.7", "2025-10-23", "HP Inc.", "2.1.17.45138", "2022-06-14", false)]
+    // HP Hotkey filter: catalog 11.1.9.1 from April 2025, the PC runs 8.10.52.464 from March 2026.
+    [InlineData("8.10.52.464", "2026-03-10", "HP Development Company, L.P.", "11.1.9.1", "2025-04-03", false)]
+    // A newer driver with a newer date is still an update.
+    [InlineData("8.10.52.464", "2026-03-10", "HP Development Company, L.P.", "11.1.9.1", "2026-09-01", true)]
+    // Same date (or a day apart from time zone rounding): the version decides.
+    [InlineData("1.0.0.1", "2025-05-01", "Intel", "1.0.0.2", "2025-04-30", true)]
+    // Microsoft's inbox drivers rank below an exact hardware ID match, so the date does not matter.
+    [InlineData("10.0.19041.2486", "2026-01-01", "Microsoft", "11.0.0.1", "2022-06-14", true)]
+    public void Offer_dated_older_than_the_vendor_driver_in_use_is_not_an_update(
+        string installedVersion, string installedDate, string provider, string offeredVersion, string offeredDate, bool expected)
+    {
+        var device = new DeviceInfo
+        {
+            InstanceId = "dev",
+            Name = "Device",
+            DriverVersion = installedVersion,
+            DriverDate = DateOnly.Parse(installedDate, System.Globalization.CultureInfo.InvariantCulture),
+            DriverProvider = provider,
+        };
+        var offer = Offer("hp", offeredVersion, "dev") with { DriverDate = DateOnly.Parse(offeredDate, System.Globalization.CultureInfo.InvariantCulture) };
+
+        var result = ScanEngine.Merge(Sys, [device], [offer], []);
+
+        Assert.Equal(expected ? DriverStatus.UpdateAvailable : DriverStatus.UpToDate, Assert.Single(result.Devices).Status);
+    }
+
+    [Fact]
+    public void Offer_without_a_driver_date_falls_back_to_the_version()
+    {
+        var device = new DeviceInfo { InstanceId = "dev", Name = "Device", DriverVersion = "1.0", DriverDate = new DateOnly(2026, 1, 1), DriverProvider = "HP Inc." };
+
+        var result = ScanEngine.Merge(Sys, [device], [Offer("hp", "2.0", "dev")], []);
+
+        Assert.Equal(DriverStatus.UpdateAvailable, Assert.Single(result.Devices).Status);
+    }
+
     [Fact]
     public void Missing_devices_sort_first()
     {
