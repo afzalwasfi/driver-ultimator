@@ -16,6 +16,9 @@ public sealed class DellModelCatalog : IModelCatalog
     private const string Windows11Id = "windows11";
     private const string Windows10Id = "windows10";
 
+    /// <summary>How many parsed model catalogs are kept in memory, as for HP's listings.</summary>
+    private const int MaxModelCatalogs = 8;
+
     private static readonly Uri IndexUrl = new("https://downloads.dell.com/catalog/CatalogIndexPC.cab");
 
     private readonly IAppLog _log;
@@ -24,15 +27,19 @@ public sealed class DellModelCatalog : IModelCatalog
     private readonly CabExtractor _cab;
     private readonly SemaphoreSlim _indexGate = new(1, 1);
     private readonly SemaphoreSlim _modelGate = new(1, 1);
-    private readonly Dictionary<string, IReadOnlyList<DellComponent>> _components = new(StringComparer.OrdinalIgnoreCase);
-    private volatile DellIndex? _index;
+    private readonly TimeProvider _time;
 
-    public DellModelCatalog(HttpClient http, IProcessRunner runner, IAppLog log, string cacheDirectory)
+    /// <summary>Parsed model catalogs by catalog path, guarded by <see cref="_modelGate"/>.</summary>
+    private readonly Dictionary<string, Loaded<IReadOnlyList<DellComponent>>> _components = new(StringComparer.OrdinalIgnoreCase);
+    private volatile Loaded<DellIndex>? _index;
+
+    public DellModelCatalog(HttpClient http, IProcessRunner runner, IAppLog log, string cacheDirectory, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(log);
         _log = log;
         _cacheDirectory = cacheDirectory;
-        _cache = new CatalogCache(http, cacheDirectory);
+        _time = time ?? TimeProvider.System;
+        _cache = new CatalogCache(http, cacheDirectory, _time);
         _cab = new CabExtractor(runner);
     }
 
@@ -205,7 +212,8 @@ public sealed class DellModelCatalog : IModelCatalog
 
     /// <summary>
     /// The parsed catalog of <paramref name="model"/>, kept in memory so listing OS options and then drivers
-    /// reads the multi-megabyte file once.
+    /// reads the multi-megabyte file once. The last eight models stay loaded, each for up to
+    /// <see cref="CatalogCache.MaxAge"/>.
     /// </summary>
     private async Task<IReadOnlyList<DellComponent>> ComponentsAsync(ModelMatch model, IProgress<string>? status, CancellationToken ct)
     {
@@ -226,7 +234,12 @@ public sealed class DellModelCatalog : IModelCatalog
         {
             if (_components.TryGetValue(catalog.Path, out var cached))
             {
-                return cached;
+                if (IsFresh(cached))
+                {
+                    return cached.Value;
+                }
+
+                _components.Remove(catalog.Path);
             }
 
             var url = new Uri("https://downloads.dell.com/" + catalog.Path.TrimStart('/'));
@@ -246,7 +259,13 @@ public sealed class DellModelCatalog : IModelCatalog
                 }
             }
 
-            _components[catalog.Path] = components;
+            // Each catalog takes several megabytes, so only the most recently loaded few are kept.
+            while (_components.Count >= MaxModelCatalogs)
+            {
+                _components.Remove(_components.MinBy(e => e.Value.LoadedAt).Key);
+            }
+
+            _components[catalog.Path] = new Loaded<IReadOnlyList<DellComponent>>(components, _time.GetUtcNow());
             return components;
         }
         finally
@@ -256,20 +275,32 @@ public sealed class DellModelCatalog : IModelCatalog
     }
 
     /// <summary>
-    /// The parsed catalog index, loaded once per instance. Concurrent first calls share one load; a load
-    /// that fails or is cancelled is not kept, so the next call tries again.
+    /// Whether something loaded at <see cref="Loaded{T}.LoadedAt"/> is still younger than the catalog cache's
+    /// <see cref="CatalogCache.MaxAge"/>, so an app left open picks up packages Dell published since.
+    /// </summary>
+    private bool IsFresh<T>(Loaded<T> loaded)
+    {
+        var age = _time.GetUtcNow() - loaded.LoadedAt;
+        return age < CatalogCache.MaxAge && age > -CatalogCache.MaxAge;
+    }
+
+    /// <summary>
+    /// The parsed catalog index, loaded once per <see cref="CatalogCache.MaxAge"/>. Concurrent first calls share
+    /// one load; a load that fails or is cancelled is not kept, so the next call tries again. It expires with
+    /// the model catalogs because it holds their checksums: a model catalog downloaded again after Dell
+    /// republished it would not match an old index.
     /// </summary>
     private async Task<DellIndex> IndexAsync(CancellationToken ct)
     {
-        if (_index is { } loaded)
+        if (_index is { } loaded && IsFresh(loaded))
         {
-            return loaded;
+            return loaded.Value;
         }
 
         await _indexGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (_index is null)
+            if (_index is not { } current || !IsFresh(current))
             {
                 var xmlPath = await DownloadAndExtractAsync(IndexUrl, "dell/CatalogIndexPC.cab", null, ct).ConfigureAwait(false);
                 var entries = new List<DellIndexEntry>();
@@ -285,11 +316,12 @@ public sealed class DellModelCatalog : IModelCatalog
                     }
                 }
 
-                _index = DellIndex.Build(entries);
-                _log.Info($"dell: the catalog index names {_index.Models.Count} model catalogs.");
+                current = new Loaded<DellIndex>(DellIndex.Build(entries), _time.GetUtcNow());
+                _index = current;
+                _log.Info($"dell: the catalog index names {current.Value.Models.Count} model catalogs.");
             }
 
-            return _index;
+            return current.Value;
         }
         finally
         {
@@ -305,6 +337,9 @@ public sealed class DellModelCatalog : IModelCatalog
         var outDir = Path.Combine(_cacheDirectory, "dell", "search", Path.GetFileNameWithoutExtension(cabPath));
         return await _cab.ExtractSingleFileAsync(cabPath, outDir, ct).ConfigureAwait(false);
     }
+
+    /// <summary>Something read from a catalog, and when.</summary>
+    private sealed record Loaded<T>(T Value, DateTimeOffset LoadedAt);
 
     /// <summary>
     /// The index reduced to what the search needs: one model per catalog, keyed by its first system ID, and
