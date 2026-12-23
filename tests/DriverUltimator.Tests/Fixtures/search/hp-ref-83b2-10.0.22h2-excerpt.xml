@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ImagePal>
+  <Version>3</Version>
+  <HPReference>Yes</HPReference>
+  <FromCapture>0</FromCapture>
+  <DateCreated>20220927</DateCreated>
+  <DateLastModified>20261212</DateLastModified>
+  <Devices>
+    <Device>
+      <ClassGuid>4D36E96F-E325-11CE-BFC1-08002BE10318</ClassGuid>
+      <ClassName>Mouse</ClassName>
+      <ClassDesc>Mice and other pointing devices</ClassDesc>
+      <FriendlyName>Synaptics Pointing Device</FriendlyName>
+      <DeviceId>ACPI\SYN3069</DeviceId>
+      <HardwareId />
+      <Manufacturer />
+      <DriverProvider>Synaptics</DriverProvider>
+      <DriverDate>08/15/2018</DriverDate>
+      <DriverVersion>19.5.9.23</DriverVersion>
+      <SignedFor>_v100_X64_RS4</SignedFor>
+      <Solutions>
+        <UpdateInfo IdRef="sp91849" />
+      </Solutions>
+    </Device>
+    <Device>
+      <ClassGuid>4D36E96F-E325-11CE-BFC1-08002BE10318</ClassGuid>
+      <ClassName>Mouse</ClassName>
+      <ClassDesc>Mice and other pointing devices</ClassDesc>
+      <FriendlyName>Synaptics Pointing Device</FriendlyName>
+      <DeviceId>ACPI\SYN306A</DeviceId>
+      <HardwareId />
+      <Manufacturer />
+      <DriverProvider>Synaptics</DriverProvider>
+      <DriverDate>08/15/2018</DriverDate>
+      <DriverVersion>19.5.9.23</DriverVersion>
+      <SignedFor>_v100_X64_RS4</SignedFor>
+      <Solutions>
+        <UpdateInfo IdRef="sp91849" />
+      </Solutions>
+    </Device>
+  </Devices>
+  <Solutions>
+    <UpdateInfo Supersedes="sp153792" ColId="COL108816" ItemId="ob-347136-1">
+      <Id>sp158060</Id>
+      <Name>HP USB-C Dock G5 - Audio Driver</Name>
+      <Category>Dock - Firmware and Driver</Category>
+      <Version>6.4.0.2412/393</Version>
+      <Vendor>REALTEK</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>HPUP.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp158001-158500/sp158060.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp158001-158500/sp158060.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp158001-158500/sp158060.cva</CvaUrl>
+      <MD5>58A2FDAF19BC0CF8D0C4996057736B63</MD5>
+      <SHA256>98B7633B80ACE67CC53425E448AD2B0B4F535346BA4545AD24C4CD960C6138EB</SHA256>
+      <Size>19977816</Size>
+      <DateReleased>2025-04-15</DateReleased>
+      <SupportedOS>W11, W11_21H2, W11_22H2, W11_23H2, W11_24H2, WT64_1709, WT64_1803, WT64_1809, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2, WTIOT64</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp156827" ColId="COL83682" ItemId="ob-347021-1">
+      <Id>sp157750</Id>
+      <Name>HP Firmware Pack (Q78)</Name>
+      <Category>BIOS</Category>
+      <Version>01.31.00</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Critical</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>false</DPBCompliant>
+      <SilentInstall>"HpFirmwareUpdRec.exe" -r -b -s</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp157501-158000/sp157750.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp157501-158000/sp157750.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp157501-158000/sp157750.cva</CvaUrl>
+      <MD5>D35045DA01AFC394E20FEB7DECE70092</MD5>
+      <SHA256>FA19E12ECB64CB512AF212BAC99B8EF410E9213A9EFFDAF457A8157585B8BBAE</SHA256>
+      <Size>17787424</Size>
+      <DateReleased>2025-04-30</DateReleased>
+      <SupportedOS>W11, WT64</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp147252" ColId="COL102209" ItemId="ob-339882-1">
+      <Id>sp155151</Id>
+      <Name>Intel Video Driver and Control Panel</Name>
+      <Category>Driver - Graphics</Category>
+      <Version>31.0.101.2130</Version>
+      <Vendor>Intel</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>HPUP.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp155001-155500/sp155151.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp155001-155500/sp155151.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp155001-155500/sp155151.cva</CvaUrl>
+      <MD5>3BE379A4208559CFA3B7A927CBE699ED</MD5>
+      <SHA256>BCD8788FB01247044A6C0DBCB11E81B09BE0A7499867EA903EA0D3DB7CD0C06A</SHA256>
+      <Size>469045424</Size>
+      <DateReleased>2024-11-12</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, W11_23H2, WT64_1607, WT64_1703, WT64_1709, WT64_1803, WT64_1809, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp150676" ColId="COL122401" ItemId="ob-333155-1">
+      <Id>sp153344</Id>
+      <Name>Cloud Recovery Client</Name>
+      <Category>Software - Security</Category>
+      <Version>2.28.1.733</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>false</DPBCompliant>
+      <SilentInstall>HPUP.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp153001-153500/sp153344.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp153001-153500/sp153344.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp153001-153500/sp153344.cva</CvaUrl>
+      <MD5>638dc0e6fd9370fa24b0d3cf78b67027</MD5>
+      <SHA256>182BBD972CC7C2FF535E6B75195E4A82F7F05EF93FEE6BDDF5A6159379C37728</SHA256>
+      <Size>5058504</Size>
+      <DateReleased>2024-06-11</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, W11_23H2, W11_24H2, W864, WT64, WTIOT64_1607, WTIOT64_1809, WTIOT64_21H2</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo ColId="COL121078" ItemId="ob-321401-1">
+      <Id>sp145593</Id>
+      <Name>Intel WLAN Driver</Name>
+      <Category>Driver - Network</Category>
+      <Version>22.200.2.1</Version>
+      <Vendor>Intel</Vendor>
+      <ReleaseType>Recommended</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>InstallCmdWrapper.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp145501-146000/sp145593.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp145501-146000/sp145593.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp145501-146000/sp145593.cva</CvaUrl>
+      <MD5>4f97074f5edf1e7964326790b3763f3a</MD5>
+      <SHA256>F2104D2EF072BE498737E2DBC9D8E7710C165FE97CC1BB12C2D2E5C8A1F5A83B</SHA256>
+      <Size>14013032</Size>
+      <DateReleased>2023-03-28</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2, WTIOT64_1809, WTIOT64_21H2</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo ColId="COL111470" ItemId="ob-288785-1">
+      <Id>sp136849</Id>
+      <Name>Intel Solid State Drive (SSD) Firmware Update</Name>
+      <Category>Firmware</Category>
+      <Version>HH+/NH/KH/PS/TG/PG</Version>
+      <Vendor>Intel</Vendor>
+      <ReleaseType>Recommended</ReleaseType>
+      <SSMCompliant>false</SSMCompliant>
+      <DPBCompliant>false</DPBCompliant>
+      <SilentInstall>SP136849 -s</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp136501-137000/sp136849.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp136501-137000/sp136849.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp136501-137000/sp136849.cva</CvaUrl>
+      <MD5>b381592489fb44b3f564f1ab7524e027</MD5>
+      <SHA256>240A1440F2BA94D64C1A42A34921735523CA029FA3F5C7E0E71ACE4EC8F2B90B</SHA256>
+      <Size>16347816</Size>
+      <DateReleased>2022-01-04</DateReleased>
+      <SupportedOS>W11_21H2, WT32, WT64</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp94796" ColId="COL84001" ItemId="ob-272737-1">
+      <Id>sp113523</Id>
+      <Name>HP Pointing Device Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>18.0.34.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>"Setup.exe"</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp113501-114000/sp113523.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp113501-114000/sp113523.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp113501-114000/sp113523.cva</CvaUrl>
+      <MD5>a76afdeb0193817c42b6b64e7375bc97</MD5>
+      <SHA256>83925E632E8AAB2237BD442A75580740E54434EE80F6D7B7556E63FB536643E7</SHA256>
+      <Size>16683224</Size>
+      <DateReleased>2021-04-27</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, WT64_1709, WT64_1803, WT64_1809, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo ColId="COL102727" ItemId="ob-262970-1">
+      <Id>sp107348</Id>
+      <Name>Intel Solid State Drive (SSD) Firmware Update</Name>
+      <Category>Firmware</Category>
+      <Version>Intel SSD FW A 1</Version>
+      <Vendor>Intel</Vendor>
+      <ReleaseType>Recommended</ReleaseType>
+      <SSMCompliant>false</SSMCompliant>
+      <DPBCompliant>false</DPBCompliant>
+      <SilentInstall>sp112950 -s</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp107001-107500/sp107348.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp107001-107500/sp107348.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp107001-107500/sp107348.cva</CvaUrl>
+      <MD5>3218df5b67604ac22549a8e7873c9128</MD5>
+      <SHA256>799D469CE6BC4401649B12D8F531D48293B747C5717B71A32B6E24E912CB6E06</SHA256>
+      <Size>14108896</Size>
+      <DateReleased>2020-08-14</DateReleased>
+      <SupportedOS>WT64</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp88383" ColId="COL84001" ItemId="ob-218538-2">
+      <Id>sp91849</Id>
+      <Name>HP Pointing Device Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>18.0.20.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Critical</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>Setup.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp91501-92000/sp91849.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp91501-92000/sp91849.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp91501-92000/sp91849.cva</CvaUrl>
+      <MD5>aa3698472d1cadca5a7498ea448b09b7</MD5>
+      <SHA256>FFA76D080FF75010DFF9B9E599D615A3FB0AE515D9186EE23DCFCEB8450F9D60</SHA256>
+      <Size>16811584</Size>
+      <DateReleased>2018-09-07</DateReleased>
+      <SupportedOS>WT64, WTIOT64</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp90264" ColId="COL84001" ItemId="ob-216153-2">
+      <Id>sp88383</Id>
+      <Name>HP Pointing Device Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>18.0.15.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>Setup.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp88001-88500/sp88383.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp88001-88500/sp88383.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp88001-88500/sp88383.cva</CvaUrl>
+      <MD5>770b93ef662889e97d945735ffab1d5e</MD5>
+      <SHA256>EF1D270ACEC8EA4AC301371A065CF1F5636E1B2AFD95BD7442DCE26F2723BB6D</SHA256>
+      <Size>16758968</Size>
+      <DateReleased>2018-06-10</DateReleased>
+      <SupportedOS>WT64, WTIOT64</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo ColId="COL84001" ItemId="ob-207303-2">
+      <Id>sp86721</Id>
+      <Name>HP Pointing Device Driver</Name>
+      <Category>Driver - Keyboard, Mouse and Input Devices</Category>
+      <Version>18.0.15.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <SilentInstall>Setup.exe</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp86501-87000/sp86721.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp86501-87000/sp86721.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp86501-87000/sp86721.cva</CvaUrl>
+      <MD5>dc577380b6915cc2f59151eb2e4348bc</MD5>
+      <SHA256>A2F9F0EC3CB938EF4C9765EEBF4B2144F9247D8B74C498CF64B0BD456CAE9361</SHA256>
+      <Size>16758816</Size>
+      <DateReleased>2018-03-13</DateReleased>
+      <SupportedOS>WT64, WTIOT64</SupportedOS>
+    </UpdateInfo>
+  </Solutions>
+  <Solutions-Superseded>
+    <UpdateInfo Supersedes="sp107663" ColId="COL84266" ItemId="ob-266200-1">
+      <Id>sp111995</Id>
+      <Name>HP Connection Optimizer</Name>
+      <Category>Utility - Tools</Category>
+      <Version>2.0.19.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>false</DPBCompliant>
+      <SilentInstall>"Setup.exe" /s</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp111501-112000/sp111995.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp111501-112000/sp111995.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp111501-112000/sp111995.cva</CvaUrl>
+      <MD5>44df3113e95f799776c30218838a5a24</MD5>
+      <SHA256>CD3FC61BC63C2CD7ED18AFE205C50A77676DC15DD6F47DABD7D3C414A58D3A12</SHA256>
+      <Size>9019208</Size>
+      <DateReleased>2020-12-30</DateReleased>
+      <SupportedOS>W11, W11_21H2, W11_22H2, W11_23H2, W11_24H2, WT64_1607, WT64_1803, WT64_1809, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2, WTIOT64_1607, WTIOT64_1809</SupportedOS>
+    </UpdateInfo>
+    <UpdateInfo Supersedes="sp155386" ColId="COL92363" ItemId="ob-341400-1">
+      <Id>sp156379</Id>
+      <Name>HP USB-C Dock G5 - Firmware</Name>
+      <Category>Dock - Firmware and Driver</Category>
+      <Version>1.0.23.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>false</DPBCompliant>
+      <SilentInstall>Install2.bat</SilentInstall>
+      <Url>ftp.hp.com/pub/softpaq/sp156001-156500/sp156379.exe</Url>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp156001-156500/sp156379.html</ReleaseNotesUrl>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp156001-156500/sp156379.cva</CvaUrl>
+      <MD5>F010CA360948759DF48665D2EC163916</MD5>
+      <SHA256>6E6AD9CB618E1C07EF4AAD62F68547EF759D128F8DE35CB597D6683ADFF5E373</SHA256>
+      <Size>12208952</Size>
+      <DateReleased>2024-12-17</DateReleased>
+      <SupportedOS>W11_21H2, W11_22H2, W11_23H2, W11_24H2, W11A, W732EN, W732HB, W732HP, W732PR, W732SE, W732UL, W764EN, W764HB, W764HP, W764PR, W764UL, WT64_1709, WT64_1803, WT64_1809, WT64_1903, WT64_1909, WT64_2004, WT64_2009, WT64_21H1, WT64_21H2, WT64_22H2, WTARM64</SupportedOS>
+    </UpdateInfo>
+  </Solutions-Superseded>
+</ImagePal>
