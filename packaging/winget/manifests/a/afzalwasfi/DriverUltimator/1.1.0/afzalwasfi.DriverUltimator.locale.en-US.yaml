@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+
+PackageIdentifier: afzalwasfi.DriverUltimator
+PackageVersion: 1.1.0
+PackageLocale: en-US
+Publisher: afzalwasfi
+PublisherUrl: https://github.com/afzalwasfi
+PublisherSupportUrl: https://github.com/afzalwasfi/driver-ultimator/issues
+Author: afzalwasfi
+PackageName: Driver Ultimator
+PackageUrl: https://github.com/afzalwasfi/driver-ultimator
+License: MIT
+LicenseUrl: https://github.com/afzalwasfi/driver-ultimator/blob/main/LICENSE
+Copyright: Copyright (c) 2026 afzalwasfi
+ShortDescription: Find missing and outdated drivers and install the newest ones straight from the manufacturers.
+Description: |-
+  Driver Ultimator is a free, open-source driver updater for Windows 10 and Windows 11. It scans your hardware, finds missing drivers and drivers that have newer versions, downloads them from official sources only, verifies them and installs them for you.
+  It asks the HP, Dell and Lenovo catalogs and NVIDIA, with the Microsoft Update Catalog as a fallback, and never uses third-party driver-pack sites. Downloads must match the checksum the vendor publishes, and the Authenticode signer of every installer must match the vendor. A restore point is created before anything is installed, and firmware and BIOS updates are listed but never pre-selected.
+  Find drivers searches an HP, Dell or Lenovo ThinkPad, ThinkCentre or ThinkStation model, or any device by name or hardware ID, and saves the official packages to a folder.
+  No telemetry, no account, no ads.
+Moniker: driver-ultimator
+Tags:
+- bios
+- dell
+- driver
+- driver-updater
+- drivers
+- firmware
+- hardware
+- hp
+- lenovo
+- nvidia
+- open-source
+- updater
+ReleaseNotesUrl: https://github.com/afzalwasfi/driver-ultimator/releases/tag/v1.1.0
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0
