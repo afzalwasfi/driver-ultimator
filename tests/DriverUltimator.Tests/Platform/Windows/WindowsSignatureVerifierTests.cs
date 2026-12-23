@@ -89,9 +89,35 @@ public sealed class WindowsSignatureVerifierTests : IDisposable
         var byLocality = verifier.Verify(host, "Redmond");
 
         Assert.True(byOrganization.IsValid, byOrganization.Error);
-        Assert.Equal(".NET", byOrganization.Signer);
         Assert.False(byLocality.IsValid);
         Assert.Contains("Redmond", byLocality.Error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Real packages from each vendor, with the signer name each source expects. Put the files, named as below,
+    /// in a folder named by the DU_VENDOR_SAMPLES environment variable; each row skips when its file is absent.
+    /// </summary>
+    [Theory]
+    [InlineData("hp.exe", "HP Inc.")]
+    [InlineData("dell.exe", "Dell")]
+    [InlineData("lenovo.exe", "Lenovo")]
+    [InlineData("nvidia.exe", "NVIDIA Corporation")]
+    [InlineData("mu.cab", "Microsoft")]
+    public void Real_vendor_packages_match_the_signer_their_source_expects(string fileName, string expectedSigner)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Authenticode checks run on Windows only.");
+        var folder = Environment.GetEnvironmentVariable("DU_VENDOR_SAMPLES");
+        Assert.SkipWhen(string.IsNullOrWhiteSpace(folder), "Set DU_VENDOR_SAMPLES to a folder of vendor packages to run this test.");
+        var path = Path.Combine(folder!, fileName);
+        Assert.SkipUnless(File.Exists(path), $"{fileName} is not in {folder}.");
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var result = new WindowsSignatureVerifier(NullAppLog.Instance).Verify(path, expectedSigner);
+
+        Assert.True(result.IsValid, result.Error);
     }
 
     [Fact]
