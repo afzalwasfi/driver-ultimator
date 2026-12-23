@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using DriverUltimator.Core.Matching;
@@ -60,7 +61,7 @@ internal sealed record DellComponent(
 /// Both are UTF-16 XML in the "openmanage/cm/dm" namespace and can be large, so they are read with a
 /// streaming XmlReader one element at a time and matched on local names.
 /// </summary>
-internal static class DellCatalog
+internal static partial class DellCatalog
 {
     /// <summary>Component types offered: drivers, plus BIOS and firmware (flagged as firmware).</summary>
     private static readonly HashSet<string> OfferedTypes = new(StringComparer.OrdinalIgnoreCase) { "DRVR", "BIOS", "FRMW" };
@@ -151,19 +152,29 @@ internal static class DellCatalog
             return null;
         }
 
-        var devices = Child(c, "SupportedDevices");
-        var pci = devices?.Descendants().Where(e => e.Name.LocalName == "PCIInfo")
+        // Older packages list their devices in SupportedDevices, DCH drivers in SupportedDCHDevices. Of a DCH
+        // driver only the base driver INFs are matched to devices, not its extension or software component INFs.
+        var matched = Child(c, "SupportedDCHDevices")?.Elements()
+            .Where(d => d.Name.LocalName == "Device" && string.Equals(Attr(d, "infType") ?? "base", "base", StringComparison.OrdinalIgnoreCase))
+            .ToList() ?? [];
+        if (Child(c, "SupportedDevices") is { } devices)
+        {
+            matched.Add(devices);
+        }
+
+        var pci = matched.SelectMany(d => d.Descendants()).Where(e => e.Name.LocalName == "PCIInfo")
             .Select(p => new DellPciInfo(
                 Attr(p, "vendorID") ?? string.Empty,
                 Attr(p, "deviceID") ?? string.Empty,
                 Attr(p, "subVendorID"),
                 Attr(p, "subDeviceID")))
             .Where(p => p.VendorId.Length > 0 && p.DeviceId.Length > 0)
-            .ToList() ?? [];
-        var pnp = devices?.Descendants().Where(e => e.Name.LocalName == "PnPInfo")
+            .ToList();
+        var pnp = matched.SelectMany(d => d.Descendants()).Where(e => e.Name.LocalName == "PnPInfo")
             .Select(p => new DellPnpInfo(Child(p, "PNPID")?.Value.Trim() ?? string.Empty, Child(p, "PnPProductID")?.Value.Trim() ?? string.Empty))
             .Where(p => p.PnpId.Length > 0 && p.ProductId.Length > 0)
-            .ToList() ?? [];
+            .Concat(matched.SelectMany(d => d.Descendants()).Where(e => e.Name.LocalName == "Generic").Select(g => PnpOfGeneric(g.Value)).OfType<DellPnpInfo>())
+            .ToList();
         var os = Child(c, "SupportedOperatingSystems")?.Elements().Where(e => e.Name.LocalName == "OperatingSystem")
             .Select(o => new DellOs(Attr(o, "osCode") ?? string.Empty, Attr(o, "osArch") ?? string.Empty, Attr(o, "majorVersion") ?? string.Empty, Display(o) ?? string.Empty))
             .ToList() ?? [];
@@ -314,6 +325,32 @@ internal static class DellCatalog
         var token = p.PnpId + p.ProductId;
         return tail.StartsWith(token, StringComparison.OrdinalIgnoreCase) && (tail.Length == token.Length || tail[token.Length] is '&' or '\\');
     }
+
+    /// <summary>
+    /// A hardware ID of a DCH driver in the PnPInfo form the matching already knows: USB\VID_8087&amp;PID_0026
+    /// (with or without &amp;REV_ and &amp;MI_ parts, which are not compared for PnPInfo either) gives vendor 8087
+    /// and product 0026, and ACPI\INT33E0 gives INT and 33E0. Other IDs (SWC\..., IBTPCI\...) are not matched.
+    /// </summary>
+    private static DellPnpInfo? PnpOfGeneric(string text)
+    {
+        var id = text.Trim();
+        if (UsbGenericId().Match(id) is { Success: true } usb)
+        {
+            return new DellPnpInfo(usb.Groups[1].Value.ToUpperInvariant(), usb.Groups[2].Value.ToUpperInvariant());
+        }
+
+        // An ACPI vendor of four hex letters would read as a USB vendor ID, so it is left out.
+        var acpi = AcpiGenericId().Match(id);
+        return acpi.Success && !acpi.Groups[1].Value.All(char.IsAsciiHexDigit)
+            ? new DellPnpInfo(acpi.Groups[1].Value.ToUpperInvariant(), acpi.Groups[2].Value.ToUpperInvariant())
+            : null;
+    }
+
+    [GeneratedRegex(@"^(?:USB|HID)\\VID_([0-9A-F]{4})&PID_([0-9A-F]{4})(?:&|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex UsbGenericId();
+
+    [GeneratedRegex(@"^ACPI\\([A-Z]{3,4})([0-9A-F]{4})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AcpiGenericId();
 
     /// <summary>
     /// The devices of SupportedDevices (older packages) and SupportedDCHDevices (DCH drivers). A device can

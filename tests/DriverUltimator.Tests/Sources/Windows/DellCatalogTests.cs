@@ -11,6 +11,8 @@ public class DellCatalogTests
 {
     private const string IndexFixture = "dell-catalogindexpc-excerpt.utf16.xml";
     private const string ModelFixture = "dell-latitude-081c-excerpt.utf16.xml";
+    private const string SearchIndexFixture = "dell-catalogindex-search-excerpt.utf16.xml";
+    private const string RenamedBluetoothFixture = "dell-xps-0a43-bluetooth-renamed.utf16.xml";
 
     private static readonly SystemInfo Latitude7490 = TestSystems.HpEliteBook840G5 with
     {
@@ -100,6 +102,79 @@ public class DellCatalogTests
         Assert.True(DellCatalog.Matches(touchpad, new ParsedDevice(TestSystems.Device("t", @"HID\DLL07A9&COL01"))));
         Assert.True(DellCatalog.Matches(touchpad, new ParsedDevice(TestSystems.Device("t", @"ACPI\DLL07A9"))));
         Assert.False(DellCatalog.Matches(touchpad, new ParsedDevice(TestSystems.Device("t", @"ACPI\DLL07A90"))));
+    }
+
+    [Fact]
+    public async Task Dch_drivers_match_devices_by_the_hardware_ids_of_their_base_infs()
+    {
+        // Four Intel Bluetooth packages of the XPS 13 9310 catalog; all but 562FN are DCH drivers.
+        var components = new List<DellComponent>();
+        await using (var stream = File.OpenRead(Fixture.PathOf("search", RenamedBluetoothFixture)))
+        {
+            await foreach (var e in DellCatalog.StreamElementsAsync(stream, "SoftwareComponent", TestContext.Current.CancellationToken))
+            {
+                components.Add(DellCatalog.ParseComponent(e)!);
+            }
+        }
+
+        var newest = components.Single(c => c.ReleaseId == "V7DPV");
+        var older = components.Single(c => c.ReleaseId == "XJFW3");
+        var ax201 = new ParsedDevice(TestSystems.Device("bt", @"USB\VID_8087&PID_0026&REV_0002"));
+        var intel8265 = new ParsedDevice(TestSystems.Device("bt", @"USB\VID_8087&PID_0A2B&REV_0010"));
+        var be200 = new ParsedDevice(TestSystems.Device("bt", @"PCI\VEN_8086&DEV_E476&SUBSYS_01118086&REV_00"));
+
+        Assert.True(DellCatalog.Matches(newest, ax201));
+        Assert.True(DellCatalog.Matches(newest, be200));
+        Assert.False(DellCatalog.Matches(newest, intel8265));
+        Assert.True(DellCatalog.Matches(older, intel8265));
+        Assert.False(DellCatalog.Matches(older, be200));
+    }
+
+    [Fact]
+    public void Acpi_ids_of_dch_drivers_match_and_extension_and_component_infs_do_not()
+    {
+        var component = DellCatalog.ParseComponent(XElement.Parse("""
+            <SoftwareComponent releaseID="X" vendorVersion="1.0" path="p/x.exe">
+              <SupportedDCHDevices>
+                <Device componentID="1" infType="base"><Generic>ACPI\INT33E0</Generic><Generic>IBTSERIALBUS\UART_H4</Generic></Device>
+                <Device componentID="1" infType="extension" id="{5AFF9434-8CF0-4FBA-AA68-6669000CB34A}"><PCIInfo deviceID="2723" vendorID="8086" subDeviceID="" subVendorID="" /></Device>
+                <Device componentID="1" infType="component"><Generic>USB\VID_0BDA&amp;PID_4014</Generic></Device>
+              </SupportedDCHDevices>
+            </SoftwareComponent>
+            """))!;
+
+        Assert.True(DellCatalog.Matches(component, new ParsedDevice(TestSystems.Device("u", @"ACPI\INT33E0"))));
+        Assert.False(DellCatalog.Matches(component, new ParsedDevice(TestSystems.Device("u", @"ACPI\INT33E01"))));
+        Assert.False(DellCatalog.Matches(component, new ParsedDevice(TestSystems.Device("w", @"PCI\VEN_8086&DEV_2723&SUBSYS_00808086"))));
+        Assert.False(DellCatalog.Matches(component, new ParsedDevice(TestSystems.Device("a", @"USB\VID_0BDA&PID_4014"))));
+    }
+
+    [Fact]
+    public async Task Scan_offers_the_newest_dch_driver_for_each_device()
+    {
+        using var dir = new TempDir();
+        var modelBytes = await File.ReadAllBytesAsync(Fixture.PathOf("search", RenamedBluetoothFixture), TestContext.Current.CancellationToken);
+        var index = Fixture.Read("search", SearchIndexFixture);
+        var at = index.IndexOf("XPS_Notebook_0A43.cab", StringComparison.Ordinal);
+        const string Marker = "<Hash algorithm=\"SHA256\">";
+        var start = index.IndexOf(Marker, at, StringComparison.Ordinal) + Marker.Length;
+        index = index.Replace(index[start..index.IndexOf('<', start)], Convert.ToHexString(SHA256.HashData(modelBytes)).ToLowerInvariant(), StringComparison.Ordinal);
+        var handler = new FakeHttpHandler()
+            .Add("https://downloads.dell.com/catalog/CatalogIndexPC.cab", Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(index)).ToArray())
+            .Add("https://downloads.dell.com/FOLDER15369392M/1/XPS_Notebook_0A43.cab", modelBytes);
+        var source = new DellCatalogSource(new HttpClient(handler), new FakeProcessRunner(), NullAppLog.Instance, dir.Path);
+        var xps9310 = Latitude7490 with { Model = "XPS 13 9310", SystemSku = "0A43", WindowsBuild = 22631 };
+
+        var offers = await source.FindOffersAsync(
+            xps9310,
+            [TestSystems.Device("ax201", @"USB\VID_8087&PID_0026&REV_0002"), TestSystems.Device("8265", @"USB\VID_8087&PID_0A2B&REV_0010")],
+            null,
+            TestContext.Current.CancellationToken);
+
+        // Before DCH device lists were read, only the older non-DCH 562FN (21.110.0.3) matched either device.
+        Assert.Equal(
+            [("8265", "22.200.0.2"), ("ax201", "24.40.0.3")],
+            offers.Select(o => (o.DeviceInstanceId, o.Version)).OrderBy(t => t.DeviceInstanceId, StringComparer.Ordinal));
     }
 
     [Fact]
